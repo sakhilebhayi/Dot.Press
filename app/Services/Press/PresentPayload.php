@@ -184,6 +184,35 @@ class PresentPayload
     }
 
     /**
+     * The asset ids a share-link guest may fetch: what the visible slides (assetIds() of them) and the theme use. The
+     * same set as decoding slides() and filtering out hidden ones, built one stored row at a time with no Slide model:
+     * a row whose JSON never mentions "asset" is not decoded at all, and a row that does is decoded alone and dropped.
+     * SharedDeckController keeps the answer per deck revision (EA-5 X-04).
+     *
+     * @return list<int>
+     */
+    public static function guestAssetIds(Deck $deck): array
+    {
+        $ids = [];
+        $rows = DB::table('slides')->where('deck_id', $deck->id)->select(['hidden', 'els', 'bg'])->cursor();
+        foreach ($rows as $row) {
+            if ((bool) $row->hidden) {
+                continue;
+            }
+            $els = is_string($row->els) && str_contains($row->els, '"asset"') ? json_decode($row->els, true) : null;
+            $bg = is_string($row->bg) && str_contains($row->bg, '"asset"') ? json_decode($row->bg, true) : null;
+            if ($els === null && $bg === null) {
+                continue;
+            }
+            foreach (self::assetIds([['els' => is_array($els) ? $els : [], 'bg' => $bg]]) as $id) {
+                $ids[$id] = true;
+            }
+        }
+
+        return array_values(array_unique([...array_keys($ids), ...DeckAccess::assetIdsIn($deck->theme ?? [])]));
+    }
+
+    /**
      * Assets of this deck's project that the slides use. An id in a document that belongs to another project is
      * simply not found, so a crafted document cannot reach another team's files through the player.
      *

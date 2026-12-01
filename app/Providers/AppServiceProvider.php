@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Support\Cache\LimiterFileStore;
 use App\Support\EssentialCron;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -16,7 +18,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // EA-5 P-02: the rate limiter's counters live in files (config/cache.php `limiter`), not in the SQLite file that
+        // holds everything else. See LimiterFileStore.
+        $this->app->booting(function (): void {
+            Cache::extend('limiter-file', function ($app, array $config) {
+                $store = (new LimiterFileStore($app['files'], $config['path'], $config['permission'] ?? null))
+                    ->setPruning($config['prune_lottery'] ?? [1, 500], (int) ($config['prune_max'] ?? 2000));
+
+                return Cache::repository($store, $config);
+            });
+        });
     }
 
     /**
@@ -54,6 +65,7 @@ class AppServiceProvider extends ServiceProvider
         // limits count in rooms, not in persons: an address may make 1200 polls a minute for one session (20 people
         // polling every second), the session as a whole 6000 (100 people), and an address 1200 page loads a minute.
         // They stay finite because the answer costs a database read; the 40 character token cannot be guessed anyway.
+        // Counting a poll writes nothing to the database: the counters live in the limiter store (EA-5 P-02).
         RateLimiter::for('present-public', fn (Request $request): Limit => Limit::perMinute(1200)->by($request->ip()));
         RateLimiter::for('present-state', fn (Request $request): array => [
             Limit::perMinute(1200)->by('state|'.$request->route('token').'|'.$request->ip()),

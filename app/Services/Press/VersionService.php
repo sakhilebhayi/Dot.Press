@@ -33,27 +33,32 @@ class VersionService
         return app(self::class)->create($deck, $actor, $kind, $label);
     }
 
-    public function create(Deck $deck, ?User $user, string $kind, ?string $label = null): DeckVersion
+    /**
+     * Stores a version of the deck. A $prepared snapshot (see PreparedSnapshot) is used when it is still this deck;
+     * otherwise the snapshot is built here, which is the slow part (a 300 slide deck: about 200 ms and 59 MB).
+     */
+    public function create(Deck $deck, ?User $user, string $kind, ?string $label = null, ?PreparedSnapshot $prepared = null): DeckVersion
     {
         if (! in_array($kind, self::KINDS, true)) {
             throw new RuntimeException("Unknown version kind {$kind}");
         }
 
-        // The snapshot is the stored JSON of every slide, joined, never decoded (see DeckDocument::chunks), then packed by
-        // the model. Taking one used to need 190 MB of PHP memory for a 300 slide deck.
-        $snapshot = DeckDocument::json($deck);
+        $prepared = $prepared !== null && $prepared->matches($deck) ? $prepared : $this->build($deck);
 
-        $version = DeckVersion::create([
+        $version = new DeckVersion;
+        $version->forceFill([
             'deck_id' => $deck->id,
             'user_id' => $user?->id,
             'kind' => $kind,
             'label' => $label === null ? null : Str::limit(trim($label), 120, ''),
-            'snapshot' => $snapshot,
-            'hash' => DeckHash::current($deck),
-            'slide_count' => DB::table('slides')->where('deck_id', $deck->id)->count(),
-            'size' => strlen($snapshot),
+            'hash' => $prepared->hash,
+            'slide_count' => $prepared->slideCount,
+            'size' => strlen($prepared->json),
             'created_at' => now(),
         ]);
+        // Already packed outside the lock: set the stored form directly instead of through the model's mutator.
+        $version->setRawAttributes(['snapshot' => $prepared->packed] + $version->getAttributes());
+        $version->save();
 
         $this->prune($deck);
 
@@ -61,14 +66,52 @@ class VersionService
     }
 
     /**
+     * Reads and packs a snapshot of the deck as it is stored now. Needs no transaction: call it before taking the write
+     * lock and hand the result to create(), safetyBefore() or the restore. Returns null when the newest version already
+     * holds exactly this content ($unlessHash).
+     */
+    public function prepare(int $deckId, ?string $unlessHash = null): ?PreparedSnapshot
+    {
+        $deck = Deck::withoutGlobalScopes()->find($deckId);
+        if ($deck === null) {
+            return null;
+        }
+
+        return $this->build($deck, $unlessHash);
+    }
+
+    /** @return ($unlessHash is null ? PreparedSnapshot : PreparedSnapshot|null) */
+    private function build(Deck $deck, ?string $unlessHash = null): ?PreparedSnapshot
+    {
+        // The fingerprint is taken from the row before any slide is read (see PreparedSnapshot).
+        $fingerprint = PreparedSnapshot::fingerprint($deck);
+        $hash = DeckHash::current($deck);
+        if ($unlessHash !== null && $unlessHash === $hash) {
+            return null;
+        }
+
+        // The snapshot is the stored JSON of every slide, joined, never decoded (see DeckDocument::chunks), then packed.
+        // Taking one used to need 190 MB of PHP memory for a 300 slide deck.
+        $json = DeckDocument::json($deck);
+
+        return new PreparedSnapshot(
+            deckId: (int) $deck->id,
+            fingerprint: $fingerprint,
+            json: $json,
+            packed: DeckVersion::pack($json),
+            hash: $hash,
+            slideCount: DB::table('slides')->where('deck_id', $deck->id)->count(),
+        );
+    }
+
+    /**
      * The auto-version rule, run after every accepted batch: no version newer than 20 minutes and a deck that differs
-     * from the last stored one.
+     * from the last stored one. This form builds the snapshot where it is called; OpApplier uses autoAfterCommit().
      */
     public function autoIfDue(Deck $deck, ?User $user): ?DeckVersion
     {
-        $last = DeckVersion::query()->where('deck_id', $deck->id)->orderByDesc('id')->first(['id', 'hash', 'created_at']);
-
-        if ($last !== null && $last->created_at->gt(now()->subMinutes(self::AUTO_INTERVAL_MINUTES))) {
+        $last = $this->lastIfNotRecent($deck->id, self::AUTO_INTERVAL_MINUTES);
+        if ($last === false) {
             return null;
         }
         if ($last !== null && $last->hash === DeckHash::current($deck)) {
@@ -79,23 +122,103 @@ class VersionService
     }
 
     /**
+     * The auto-version rule for a batch that has just committed, run outside its transaction (EA-5, P-01). The snapshot
+     * is read and packed with no lock held; a short transaction then checks that the deck is still the one that was
+     * read and that no other request took the version meanwhile, and inserts the row.
+     *
+     * When the deck moved on between the read and the lock (another batch committed), the snapshot is read again, once.
+     * If it moved again, nothing is stored: every batch runs this rule after it commits, so the batch that moved the
+     * deck takes the version itself. An auto version is a periodic checkpoint of whatever the deck is, so the newer
+     * state is just as good a checkpoint as ours.
+     */
+    public function autoAfterCommit(int $deckId, ?User $user): ?DeckVersion
+    {
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $last = $this->lastIfNotRecent($deckId, self::AUTO_INTERVAL_MINUTES);
+            if ($last === false) {
+                return null;
+            }
+            $prepared = $this->prepare($deckId, $last?->hash);
+            if ($prepared === null) {
+                return null;
+            }
+
+            $stored = DB::transaction(function () use ($deckId, $user, $prepared): DeckVersion|false|null {
+                $locked = Deck::withoutGlobalScopes()->lockForUpdate()->find($deckId);
+                if ($locked === null) {
+                    return null;
+                }
+                if (! $prepared->matches($locked)) {
+                    return false;
+                }
+                // Another request may have stored a version while this one was reading.
+                if ($this->lastIfNotRecent($deckId, self::AUTO_INTERVAL_MINUTES) === false) {
+                    return null;
+                }
+
+                return $this->create($locked, $user, 'auto', null, $prepared);
+            });
+
+            if ($stored !== false) {
+                return $stored;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The newest version (id, hash) when none is newer than $minutes; false when one is; null when there is none.
+     */
+    private function lastIfNotRecent(int $deckId, int $minutes): DeckVersion|false|null
+    {
+        $last = DeckVersion::query()->where('deck_id', $deckId)->orderByDesc('id')->first(['id', 'hash', 'created_at']);
+
+        if ($last !== null && $last->created_at->gt(now()->subMinutes($minutes))) {
+            return false;
+        }
+
+        return $last;
+    }
+
+    /**
      * Called before a batch that destroys content (it removes slides or resizes the deck). The history is otherwise
      * written after a batch, so what such a batch removed would exist nowhere unless an older snapshot happened to be
      * close. One copy per two minutes at most: a person deleting slides one after another gets one safety copy of the
      * deck as it stood before the first of them, not one per click.
+     *
+     * Runs inside the batch's transaction, because the copy must be the deck exactly as the batch finds it. OpApplier
+     * prepares the copy before it takes the lock (prepareSafety()); it is used when the deck has not changed since, and
+     * otherwise the copy is built here as before.
      */
-    public function safetyBefore(Deck $deck, ?User $user, string $why): ?DeckVersion
+    public function safetyBefore(Deck $deck, ?User $user, string $why, ?PreparedSnapshot $prepared = null): ?DeckVersion
     {
         $recent = DeckVersion::query()->where('deck_id', $deck->id)->where('created_at', '>', now()->subMinutes(2))->exists();
         if ($recent) {
             return null;
         }
+        $prepared = $prepared !== null && $prepared->matches($deck) ? $prepared : null;
         $last = DeckVersion::query()->where('deck_id', $deck->id)->orderByDesc('id')->first(['id', 'hash']);
-        if ($last !== null && $last->hash === DeckHash::current($deck)) {
+        $hash = $prepared !== null ? $prepared->hash : DeckHash::current($deck);
+        if ($last !== null && $last->hash === $hash) {
             return null; // the newest version already is this deck
         }
 
-        return $this->create($deck, $user, 'auto', Str::limit($why, 120, ''));
+        return $this->create($deck, $user, 'auto', Str::limit($why, 120, ''), $prepared);
+    }
+
+    /**
+     * The safety copy safetyBefore() would take, built with no lock held. Null when none will be needed (a version is
+     * younger than two minutes, or the newest one already holds this content); safetyBefore() checks both again.
+     */
+    public function prepareSafety(int $deckId): ?PreparedSnapshot
+    {
+        $last = $this->lastIfNotRecent($deckId, 2);
+        if ($last === false) {
+            return null;
+        }
+
+        return $this->prepare($deckId, $last?->hash);
     }
 
     /**
@@ -166,9 +289,13 @@ class VersionService
             throw new RuntimeException('This version cannot be restored.');
         }
 
-        return DB::transaction(function () use ($deck, $version, $user, $document): array {
+        // The safety copy is read and packed before the lock (EA-5, P-01); create() rebuilds it under the lock if the
+        // deck changed in between.
+        $prepared = $this->prepare((int) $deck->id);
+
+        return DB::transaction(function () use ($deck, $version, $user, $document, $prepared): array {
             $locked = Deck::withoutGlobalScopes()->lockForUpdate()->findOrFail($deck->id);
-            $safety = $this->create($locked, $user, 'restore', 'Before restoring '.($version->label ?: 'version '.$version->id));
+            $safety = $this->create($locked, $user, 'restore', 'Before restoring '.($version->label ?: 'version '.$version->id), $prepared);
 
             $existing = Slide::withoutGlobalScopes()->where('deck_id', $locked->id)->get()->keyBy('id');
             $wanted = [];

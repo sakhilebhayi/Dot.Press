@@ -757,12 +757,6 @@ parameters:
 			path: app/Services/Press/Intel/TextDiff.php
 
 		-
-			message: '#^Call to function method_exists\(\) with ''App\\\\Services\\\\Press\\\\Reviews'' and ''refreshStatus'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: app/Services/Press/OpApplier.php
-
-		-
 			message: '#^Method App\\Services\\Press\\PresentPayload\:\:assetMapForIds\(\) should return array\<string, array\{url\: string, thumb\: string, w\: int\|null, h\: int\|null, mime\: string\|null, name\: string\|null\}\> but returns array\<int, array\{url\: string, thumb\: string, w\: int\<1, max\>\|null, h\: int\<1, max\>\|null, mime\: string\|null, name\: string\}\>\.$#'
 			identifier: return.type
 			count: 1

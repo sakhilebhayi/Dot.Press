@@ -176,6 +176,10 @@ class AssetStore
             return $existing;
         }
 
+        // The team's storage budget and the disk's free space, before anything is written (EA-5 X-03). A duplicate
+        // above costs nothing, so it is never refused.
+        StorageQuota::assertRoom($project, (int) $size);
+
         $files = $this->prepare($path, $type);
         $disk = self::uploadDisk();
         $storage = Storage::disk($disk);
