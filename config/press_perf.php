@@ -25,5 +25,5 @@ return [
     // is written. 0 turns the limit off. Uploads also stop while the upload disk has less than min_free_disk_mb free,
     // because a full disk on the shared host stops every app on it.
     'team_storage_quota_mb' => (int) env('PRESS_TEAM_STORAGE_QUOTA_MB', 5120),
-    'min_free_disk_mb' => (int) env('PRESS_MIN_FREE_DISK_MB', 1024),
+    'min_free_disk_mb' => (int) env('PRESS_MIN_FREE_DISK_MB', 256),
 ];
