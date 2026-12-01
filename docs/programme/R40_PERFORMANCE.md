@@ -261,3 +261,66 @@ Limits in force: 600 slides, 400 elements a slide, 2 MB a slide, 200 ops and 1.5
 - Set `PRESS_COMPRESS=false` if the web server compresses and you want it to be the only one; `PRESS_INLINE_DOC_BYTES` moves the point where pages switch to fetching the document; `PRESS_PDF_PART_MB` caps the memory one PDF part may be planned to use (150 by default, lowered further by the memory limit).
 - The benchmark writes its throw-away database to `storage/app/bench` and never runs when `APP_ENV=production`.
 - Reading made of the brief: "queries per batch" means queries per HTTP request of an operations batch; "presence under 10 concurrent clients" was run as 10 child processes sending 30 beats each as fast as they can; the PDF and PPTX "maximum deck" is the largest slide count of the generated dense deck that completes inside a 128 MB child process, and "degrade" means the up front refusal and the PDF parts.
+
+## 10. EA-5 (2026-12-01): the write lock, audience polling, storage and share links
+
+The enterprise audit (stream C, P-01/P-02/P-05/Q-02; stream B, X-03/X-04) re-ran this benchmark and found that the query counts and memory figures above reproduce exactly, while the times were 1.2 to 2.8 times higher on another machine. So from here on, **budgets are stated as query counts, memory and write-lock hold time**, which do not depend on the machine, and the wall times are given with the machine they came from.
+
+### Machine and method
+
+- Apple M4 (10 cores), 16 GB, macOS 26.6.2; PHP 8.5.9 CLI (NTS), opcache off for the CLI, xdebug off; SQLite 3.54.1 in WAL mode; `memory_limit=1G` for the parent, child workers as in section 2. CI and production run PHP 8.4. The JSON results record `php`, `sqlite`, `opcache_cli` and the date in their `env` block.
+- Command: `php -d memory_limit=1G artisan press:bench --only=ops,versions,locks --sizes=300 --runs=3` for before and after, plus `--only=doc,poll` for the new rows. "Before" is origin/main at a76d5ba with only the new benchmark instrumentation added; "after" is this branch. Each was run twice, on a quiet machine (load average about 3), and both runs are shown. Raw files: `docs/programme/bench/ea5-before.json`, `ea5-after.json`, `ea5-poll.json`.
+- New measurement: **write-lock hold time** (`write_lock_ms`, `write_lock_max_ms`). The benchmark listens for the outermost transaction's begin and commit. On SQLite every transaction is `BEGIN IMMEDIATE`, so this is the time the request held the file's only write lock, while every other writer (sessions, the cache, the queue and other editors) waited.
+- An earlier run on the same machine under very heavy load (load average 50 to 100) gave the same picture with larger numbers: the first batch held the lock for 1,745 ms before and 16 ms after, and a slide removal with its safety copy for 833 ms before and 71 ms after.
+
+### What changed
+
+- **P-01: snapshots are built outside the write lock.** The safety copy taken before `slide.remove`/`deck.resize`, and the restore's own safety copy, are read and gzipped before the transaction (`VersionService::prepareSafety`/`prepare`, `PreparedSnapshot`). Inside the lock only the prepared row is inserted, and only if the deck row is unchanged: its fingerprint covers `rev`, `updated_at` and every content column, and leaves out the cache columns that readers write. If another batch committed in between, the copy is rebuilt under the lock as before, because a safety copy must be exactly the deck the batch destroys. The auto version (at most every 20 minutes) and the approval check now run **after** the batch commits (`VersionService::autoAfterCommit`, `Reviews::refreshStatusAfterCommit`). Each builds or hashes with no lock held, then takes a short re-checked transaction for its one-row write. If the deck moved on, it reads again once and otherwise leaves the version to the batch that moved it, since an auto version is a periodic checkpoint and the newer state serves just as well.
+- **P-02: rate-limit counters left the SQLite file.** `config/cache.php` has a `limiter` store (driver `limiter-file`, `App\Support\Cache\LimiterFileStore`), and `cache.limiter` points at it by default (`CACHE_LIMITER`; set it to `database` to go back). One small file per counter. Increments are read-modify-write under one `flock`: Laravel's own FileStore lost 324 of 800 parallel increments in a check, and this store lost none. Expired counters are swept by a 1-in-500 lottery, because the host runs only essential cron.
+- **X-03: per-team storage quota.** `PRESS_TEAM_STORAGE_QUOTA_MB` (default 5120, 0 = off) is checked in `AssetStore::ingest` after de-duplication and before anything is written. That covers uploads, import pictures and poster frames. Imports are also refused up front when the team is already full. `PRESS_MIN_FREE_DISK_MB` (default 1024) pauses uploads when the local upload disk is nearly full. The usage is one aggregate query answered from the covering index `assets(project_id, size)`.
+- **X-04: share-link picture requests.** The set of pictures a guest may fetch is computed from the stored rows with no `Slide` model. A row is decoded only if it mentions `"asset"`, and the same src/poster/bg.img rules apply, so the result is unchanged. The set is cached once per deck, stamped with `rev`, `updated_at` and the share token's hash, so the next picture request reads no slide at all.
+- **P-05 (the brief's P-04): indexes.** Migration `2026_12_01_100000_add_ea5_user_and_quota_indexes` adds a leading index on every person foreign key the R-40 pass missed: `projects.user_id`, `assets.uploaded_by`, `deck_changes/deck_versions/deck_activity.user_id`, `deck_comments.user_id/resolved_by`, `deck_reviews.reviewer_id/requested_by`, `deck_presence.user_id`, `deck_user.user_id`, `deck_shares.invited_by`, `themes/layouts.user_id`, `present_sessions(user_id, deck_id)` and `dependency_patch_proposals.reviewed_by`. It also adds `assets(project_id, size)`. It is additive, and each index is created only when missing.
+
+### Results (300 dense slides, two runs each: before → after)
+
+| Measure | Queries | Write lock held | Request time |
+|---|---|---|---|
+| First batch, with the auto version | 24 → 27 | **108 / 104 ms → 8.5 / 8.3 ms** | 123 / 115 → 115 / 119 ms |
+| Slide remove with safety copy | 24 → 26 | **146 / 135 ms → 6.1 / 6.0 ms** | 147 / 135 → 139 / 139 ms |
+| One `el.set` | 15 → 15 | 5.5 → 5.4 ms | 6.6 / 6.3 → 6.5 / 6.4 ms |
+| 200 ops, 2 MB | 54 → 54 | 55 / 54 → 53 / 56 ms | 111 / 109 → 108 / 110 ms; peak 66.5 MB unchanged |
+| Restore of a version | n/a | 107 / 106 → 77 / 77 ms (the rest is rewriting 300 slides) | 129 → 137 / 139 ms |
+| 1 writer, 30 batches: longest lock | | **108 → 9.1 / 9.4 ms** | p95 6.1 → 6.3 / 6.2 ms |
+| 4 writers, one deck: longest lock | | **108 → 9.9 / 11 ms** | max 791 → 789 / 819 ms (see below) |
+| 4 writers, 4 decks: longest lock | | **35 / 34 → 5.0 / 5.6 ms** | max 397 / 398 → 259 / 257 ms |
+
+The request that triggers a snapshot still pays for building it, and its total time is unchanged within noise. What changed is that nobody else waits for it. The extra 2 to 3 queries are reads done outside the lock. The 4-writer **maximum latency** stays at about 790 ms before and after, even though no lock is now held for longer than 11 ms. That number is waiting inside SQLite's busy handler, whose sleeps back off in steps, together with the first batch's snapshot work. It is not lock holding, and it is listed under "what remains" below.
+
+**Live audience, 100 followers** (`poll` section: 10 processes × 100 polls of `/live/{token}/state`, about 175 polls a second, plus one editor saving 30 batches with a pause of 150 ms):
+
+| | Limiter in the database (before) | Limiter in files (after) |
+|---|---|---|
+| Database writes per poll | **2** (2 write transactions) | **0** |
+| Write transactions at 100 followers polling once a second | about 200 a second | 0 |
+| Poll p50 / p95 / max | 1.5 / 13 / 126–254 ms | 2.7 / 5.1 / 23–36 ms |
+| Editor batch p50 / p95 (same run) | 17–19 / 21–68 ms | 18–20 / 22–29 ms |
+| `database is locked` | 0 | 0 |
+
+The editor's maximum in the file pass (about 340 ms, repeatable) is always its first batch, which builds the auto version after commit. With the pollers no longer waiting on the database, they keep all 10 cores busy and that CPU work is starved. Its lock span is 11 ms. On the host the pollers are separate PHP-FPM processes in the same position, so this shows up as CPU load, not lock waits.
+
+**Share-link picture request** (300 slides, deciding which pictures a guest may fetch): decoding the deck 53 ms and 54 MB → row scan 24 ms and 0.35 MB on a cache miss, and no slide query at all on a hit (`ShareAssetCostTest`).
+
+### Budgets (deterministic; pinned by `tests/Feature/Press/Performance`)
+
+- Query counts at 300 slides: document 9 (8 when the audit ran; main is at 9 before EA-5 too, so EA-5 did not add it); one `el.set` 15; drag of 50 ops 19; slide insert 17; first batch with auto version 27; slide remove with safety copy 26; 200-op batch 54.
+- Write-lock hold: no request holds the lock while reading or hashing the whole deck. `SnapshotOutsideLockTest` fails if a slide `els` scan runs inside OpApplier's transaction for a first batch, a slide removal, a restore or an approved deck's check. As a ratio, the lock is held for the batch's own writes only, about the time of a single `el.set` (5 to 10 ms here; multiply by three for the host).
+- Memory: unchanged from section 6. The 200-op batch is still 66.5 MB peak delta (see below).
+- Audience polling: 0 database writes per follower poll (`LimiterStoreTest`).
+- Share-link pictures: one slide query (columns `hidden, els, bg`, no models) per deck revision, and none on a cache hit.
+
+### Not done in EA-5, and why
+
+- **Audit P-04 (the 200-op batch: about 103 MB real against 128 MB, 20× per-slide load and update).** The brief's "P-04" item described the index work (audit P-05). The batch memory and N+1 change touches `DeckBatch` and is left for a later phase.
+- The 4-writer maximum latency (about 790 ms) comes from SQLite busy-handler backoff, not from holding the lock. Shortening it needs a different busy strategy (for example, retrying in the application with short sleeps). That changes the error behaviour of every write, so it was not made here.
+- The approval snapshot that the review flow writes (`Reviews::storeApprovedSnapshot`) is still built where it is called. It is rare (one per approval) and runs outside OpApplier's lock.
+- A CI step that fails on query-count or memory regression against these JSON files (the audit's Q-02 suggestion) needs a workflow change, which was out of scope for this branch.

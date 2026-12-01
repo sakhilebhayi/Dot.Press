@@ -350,7 +350,7 @@ class PressBench extends Command
             'status' => $response->getStatusCode(), 'ms' => $ms, 'bytes' => $streamed ? $streamedBytes : strlen($body), 'gz' => $streamed ? ($response->headers->get('Content-Encoding') === 'gzip' ? $streamedBytes : 0) : ($body === '' ? 0 : strlen((string) gzencode($body, 6))),
             'queries' => count($queries), 'sql_ms' => array_sum(array_column($queries, 'ms')), 'peak_mb' => $peak, 'nplus1' => $nplus1, 'body' => $body,
             'request_bytes' => $content === null ? 0 : strlen($content),
-            'lock_ms' => array_sum($spans), 'lock_max_ms' => $spans === [] ? 0.0 : max($spans),
+            'lock_ms' => array_sum($spans), 'lock_count' => count($spans), 'lock_max_ms' => $spans === [] ? 0.0 : max($spans),
         ];
     }
 
@@ -1123,7 +1123,7 @@ class PressBench extends Command
             try {
                 $r = $this->hit('GET', '/live/'.$a['token'].'/state');
                 $writes += count(array_filter($this->queries, fn ($q) => preg_match('/^\s*(insert|update|delete)\b/i', $q['sql']) === 1));
-                $txns += count($this->lockSpans);
+                $txns += $r['lock_count'];
                 if ($r['status'] >= 400) {
                     $errors++;
                     $firstError ??= $r['status'].' '.mb_substr($r['body'], 0, 160);
