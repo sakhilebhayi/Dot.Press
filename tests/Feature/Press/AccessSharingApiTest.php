@@ -122,6 +122,40 @@ class AccessSharingApiTest extends AccessTestCase
         $this->assertSame(0, DeckShare::count());
     }
 
+    public function test_share_by_email_never_resolves_an_unverified_account(): void
+    {
+        $unverified = User::factory()->unverified()->create(['email' => 'alice@victim.test']);
+
+        $this->actingAs($this->owner)->postJson($this->url('/people'), ['email' => 'alice@victim.test', 'role' => 'viewer'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        $this->assertSame(0, DeckShare::count());
+        $this->assertNull(DeckAccess::roleFor($unverified, $this->deck));
+    }
+
+    public function test_share_by_email_prefers_the_infodot_linked_case_variant_and_never_chance(): void
+    {
+        // An older local account holds a case variant of the address; the account InfoDot vouches for is the person.
+        $shadow = User::factory()->create(['email' => 'Alice@Victim.test']);
+        $alice = User::factory()->create(['email' => 'alice@victim.test']);
+        $alice->forceFill(['infodot_user_uuid' => '9b0c3c39-6a3f-4c1e-9d55-6f1f2b9a0a11'])->save();
+
+        $this->actingAs($this->owner)->postJson($this->url('/people'), ['email' => 'ALICE@victim.test', 'role' => 'viewer'])->assertCreated();
+
+        $this->assertSame('viewer', DeckAccess::roleFor($alice, $this->deck));
+        $this->assertNull(DeckAccess::roleFor($shadow, $this->deck));
+    }
+
+    public function test_share_by_email_without_a_linked_variant_takes_the_oldest_verified_account(): void
+    {
+        $first = User::factory()->create(['email' => 'bob@example.test']);
+        User::factory()->create(['email' => 'Bob@Example.test']);
+
+        $this->actingAs($this->owner)->postJson($this->url('/people'), ['email' => 'bob@example.test', 'role' => 'viewer'])->assertCreated();
+
+        $this->assertSame([$first->id], DeckShare::pluck('user_id')->all());
+    }
+
     public function test_roles_are_limited_and_the_creator_cannot_be_shared_with(): void
     {
         $person = User::factory()->create();

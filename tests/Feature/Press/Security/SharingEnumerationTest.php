@@ -45,4 +45,19 @@ class SharingEnumerationTest extends AccessTestCase
         }
         $this->assertSame(429, $last->status(), 'guessing addresses must hit a limit well under 40 a minute');
     }
+
+    public function test_adding_people_by_email_has_a_daily_cap_too(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHour());
+        $statuses = [];
+        for ($minute = 0; $minute < 9; $minute++) {
+            for ($i = 0; $i < 18; $i++) {
+                $statuses[] = $this->actingAs($this->owner)->postJson("/api/decks/{$this->deck->id}/sharing/people", ['email' => "n{$minute}x{$i}@elsewhere.test", 'role' => 'viewer'])->status();
+            }
+            $this->travel(61)->seconds();
+        }
+
+        $this->assertNotContains(429, array_slice($statuses, 0, 150), 'the first 150 a day stay allowed');
+        $this->assertSame(429, end($statuses), 'past 150 a day the lookups stop (EA-1 S-05)');
+    }
 }

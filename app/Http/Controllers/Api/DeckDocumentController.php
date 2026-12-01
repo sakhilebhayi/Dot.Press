@@ -31,7 +31,7 @@ class DeckDocumentController extends Controller
     {
         $this->authorize('view', $deck);
 
-        return JsonStream::response($request, DeckDocument::chunks($deck, fn (array $ids) => $assets->forIds($ids)));
+        return JsonStream::response($request, DeckDocument::chunks($deck, fn (array $ids) => $assets->forIds($ids, $deck)));
     }
 
     public function ops(Request $request, Deck $deck, OpApplier $applier): JsonResponse

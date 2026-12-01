@@ -26,6 +26,8 @@ class DeckCloner
                 'w' => $source->w,
                 'h' => $source->h,
                 'sections' => $source->sections ?? [],
+                // A private deck gives a private copy (EA-1 S-03): duplicating must never widen who can read it.
+                'visibility' => $source->visibility === 'private' ? 'private' : 'team',
             ]);
 
             $slides = Slide::withoutGlobalScopes()->where('deck_id', $source->id)->orderBy('sort_order')->orderBy('id')->get();

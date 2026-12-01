@@ -23,9 +23,11 @@ class StreamedDocumentTest extends TestCase
     {
         $user = $this->pressUser();
         $deck = $this->pressDeck($user);
+        // Both answers sign their asset URLs with "now + ttl": a second ticking between them changed every signature.
+        $this->freezeSecond();
 
         $expected = DeckDocument::toArray($deck->fresh());
-        $expected['assets'] = (object) app(DocumentAssets::class)->forDocument($expected);
+        $expected['assets'] = (object) app(DocumentAssets::class)->forDocument($expected, $deck);
 
         $streamed = $this->actingAs($user)->getJson("/api/decks/{$deck->id}/document")->assertOk();
         $this->assertStringContainsString('application/json', (string) $streamed->headers->get('Content-Type'));

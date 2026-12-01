@@ -204,7 +204,7 @@ async function startLive() {
         heartbeat = setInterval(pushLive, 1500);
         pushLive();
     } catch (e) {
-        live.value = { ...live.value, state: 'off', error: e?.response?.status === 429 ? 'Too many tries. Wait a minute.' : 'Could not start a live session.' };
+        live.value = { ...live.value, state: 'off', error: e?.response?.status === 429 ? 'Too many tries. Wait a minute.' : e?.response?.status === 403 ? 'Only the owner of this deck can start a public live link for it.' : 'Could not start a live session.' };
     }
 }
 async function pushLive() {

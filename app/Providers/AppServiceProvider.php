@@ -73,6 +73,16 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('up-m|'.(optional($request->user())->id ?? $request->ip())),
             Limit::perHour(400)->by('up-h|'.(optional($request->user())->id ?? $request->ip())),
         ]);
+        // EA-1 S-10: the last unthrottled routes. A copy is the costliest call (up to 600 slides); a signed picture URL is
+        // fetched once per picture on screen, so its limit is generous.
+        // EA-1 S-05: adding a person by address tells the caller whether that address has an account, so besides the
+        // per-minute limit there is a daily cap per person: enough for real sharing, far too few to sweep a directory.
+        RateLimiter::for('press-share-add', fn (Request $request): array => [
+            Limit::perMinute(20)->by('share-add-m|'.(optional($request->user())->id ?? $request->ip())),
+            Limit::perDay(150)->by('share-add-d|'.(optional($request->user())->id ?? $request->ip())),
+        ]);
+        RateLimiter::for('press-copy', fn (Request $request): Limit => Limit::perMinute(12)->by('copy|'.(optional($request->user())->id ?? $request->ip())));
+        RateLimiter::for('press-asset-file', fn (Request $request): Limit => Limit::perMinute(3000)->by('afile|'.(optional($request->user())->id ?? $request->ip())));
         RateLimiter::for('press-export-status', fn (Request $request): Limit => Limit::perMinute(150)->by('xs|'.(optional($request->user())->id ?? $request->ip())));
 
         // Dot.Press document traffic is limited per person and deck, so one busy deck cannot starve another.

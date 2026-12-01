@@ -64,7 +64,7 @@ class DeckPageController extends Controller
         }
 
         $document = DeckDocument::toArray($deck);
-        $document['assets'] = (object) $assets->forDocument($document);
+        $document['assets'] = (object) $assets->forDocument($document, $deck);
 
         return Inertia::render('Press/Editor', ['document' => $document] + $props);
     }

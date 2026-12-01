@@ -7,7 +7,9 @@ use App\Models\Deck;
 use App\Models\DeckChange;
 use App\Models\Project;
 use App\Models\Slide;
+use App\Models\Team;
 use App\Models\User;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -63,12 +65,7 @@ class OpApplier
         }
 
         $teamId = Project::withoutGlobalScopes()->whereKey($locked->project_id)->value('team_id');
-        $batch = new DeckBatch($locked, $this->sanitizer, function (array $ids) use ($teamId): bool {
-            return Asset::withoutGlobalScopes()
-                ->whereIn('id', $ids)
-                ->whereIn('project_id', Project::withoutGlobalScopes()->where('team_id', $teamId)->select('id'))
-                ->count() === count($ids);
-        });
+        $batch = new DeckBatch($locked, $this->sanitizer, $this->assetRule($locked, $user, $teamId));
 
         // What this batch is about to destroy is saved first (see VersionService::safetyBefore).
         $removes = collect($ops)->contains(fn ($op) => is_array($op) && ($op['op'] ?? null) === 'slide.remove');
@@ -123,6 +120,42 @@ class OpApplier
         }
 
         return $result;
+    }
+
+    /**
+     * Which asset ids an op may put into the deck. A member of the deck's team may use any asset of that team: the
+     * whole library is theirs to see. Anyone else (a person the deck was shared with from outside the team) may only
+     * use the assets the deck already uses. Otherwise an outside editor could name any id of the team's library in an
+     * op and then read its bytes back through the export, the offline package, a live session or a public link (X-01).
+     * People outside the team cannot upload into the team's projects (AssetPolicy::create), so there is no "their own
+     * upload" to allow.
+     *
+     * The deck's ids are read once per batch, and only when an op names an asset, from the stored JSON text with no
+     * slide decoded (DeckAccess::assetIdsOfDeck). The batch works in memory, so this is the deck as it was before it.
+     *
+     * @return Closure(list<int>): bool
+     */
+    private function assetRule(Deck $locked, ?User $user, mixed $teamId): Closure
+    {
+        $team = $teamId !== null ? Team::find($teamId) : null;
+        $member = $user !== null && $team !== null && DeckAccess::teamRoleKey($user, $team) !== null;
+        $used = null;
+
+        return function (array $ids) use ($teamId, $member, $locked, &$used): bool {
+            if (! $member) {
+                $used ??= array_flip(DeckAccess::assetIdsOfDeck($locked));
+                foreach ($ids as $id) {
+                    if (! isset($used[$id])) {
+                        return false;
+                    }
+                }
+            }
+
+            return Asset::withoutGlobalScopes()
+                ->whereIn('id', $ids)
+                ->whereIn('project_id', Project::withoutGlobalScopes()->where('team_id', $teamId)->select('id'))
+                ->count() === count($ids);
+        };
     }
 
     /**

@@ -15,14 +15,20 @@ class ProjectController extends Controller
      * already restricts every query to teams the authenticated user
      * belongs to, so this lists every project the user's teams own
      * (not just projects they personally created).
+     *
+     * The access scope also admits another team's project when one of its decks was shared with the person. They see
+     * only its id and name (see outsideView), never the team's description or settings.
      */
-    public function index()
+    public function index(Request $request)
     {
         $this->authorize('viewAny', Project::class);
 
+        $teamIds = $request->user()->allTeams()->pluck('id')->map(fn ($id) => (int) $id)->all();
+
         return Project::query()
             ->latest('id')
-            ->paginate(15);
+            ->paginate(15)
+            ->through(fn (Project $project) => in_array((int) $project->team_id, $teamIds, true) ? $project : self::outsideView($project));
     }
 
     /**
@@ -50,11 +56,28 @@ class ProjectController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Project $project)
+    public function show(Request $request, Project $project)
     {
         $this->authorize('view', $project);
 
-        return $project->load('decks');
+        $project->load('decks');
+
+        if (! $request->user()->allTeams()->contains('id', $project->team_id)) {
+            return self::outsideView($project) + ['decks' => $project->decks];
+        }
+
+        return $project;
+    }
+
+    /**
+     * What a person outside the project's team sees of it (they were given a deck in it): its id and name, nothing of
+     * the team's description, settings or ids.
+     *
+     * @return array{id: int, name: string}
+     */
+    private static function outsideView(Project $project): array
+    {
+        return ['id' => (int) $project->id, 'name' => (string) $project->name];
     }
 
     /**

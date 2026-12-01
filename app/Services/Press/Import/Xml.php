@@ -18,6 +18,10 @@ final class Xml
         if ($xml === '') {
             return null;
         }
+        // OOXML parts are UTF-8. A UTF-16/32 part would hide a declaration from the byte check below (EA-1 X-11).
+        if (self::isWideEncoded($xml)) {
+            throw new ImportException('The file uses a text encoding that is not supported.');
+        }
         // DOCTYPE and ENTITY declarations are never legitimate in an OOXML part (a long comment must not hide one).
         if (stripos($xml, '<!DOCTYPE') !== false || stripos($xml, '<!ENTITY') !== false) {
             throw new ImportException('The file contains a document type declaration, which is not allowed.');
@@ -30,7 +34,20 @@ final class Xml
         libxml_clear_errors();
         libxml_use_internal_errors($prev);
 
+        // Belt and braces: whatever the bytes looked like, a parsed document type is refused.
+        if ($ok && $dom->doctype !== null) {
+            throw new ImportException('The file contains a document type declaration, which is not allowed.');
+        }
+
         return $ok ? $dom : null;
+    }
+
+    /** A UTF-16 or UTF-32 byte-order mark, or NUL bytes near the start (BOM-less UTF-16). */
+    public static function isWideEncoded(string $xml): bool
+    {
+        $head = substr($xml, 0, 1024);
+
+        return str_starts_with($head, "\xFF\xFE") || str_starts_with($head, "\xFE\xFF") || str_contains($head, "\0");
     }
 
     public static function child(?DOMNode $n, string $local): ?DOMElement

@@ -2,6 +2,7 @@
 
 namespace App\Services\Press\Data;
 
+use App\Services\Press\Import\Xml;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -135,7 +136,11 @@ final class XlsxReader
         if ($data === false || strlen($data) > self::MAX_PART_BYTES) {
             throw new DataImportException('A part of the file is too large.', 'zip_bomb');
         }
-        if (stripos(substr($data, 0, 4096), '<!DOCTYPE') !== false || stripos($data, '<!ENTITY') !== false) {
+        if (Xml::isWideEncoded($data)) {
+            throw new DataImportException('The file uses a text encoding that is not supported.', 'xxe');
+        }
+        // The whole part is checked (EA-1 X-11): a long leading comment must not push a declaration past the check.
+        if (stripos($data, '<!DOCTYPE') !== false || stripos($data, '<!ENTITY') !== false) {
             throw new DataImportException('The file contains a document type declaration, which is not allowed.', 'xxe');
         }
 

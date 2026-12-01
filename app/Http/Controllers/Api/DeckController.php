@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Asset;
 use App\Models\Deck;
 use App\Models\Project;
 use App\Models\Slide;
@@ -157,6 +158,16 @@ class DeckController extends Controller
             if (is_array($built['theme'] ?? null) && ! isset($v['theme'])) {
                 $theme = $sanitizer->theme($built['theme']);
             }
+        }
+
+        // A background picture in the theme must be in the deck's team's own library, as on every other write path
+        // (OpApplier, ThemeController, BrandKitTokens): the sanitiser only checks the shape of the id.
+        $themeAssets = array_values(array_unique(DeckAccess::assetIdsIn($theme)));
+        if ($themeAssets !== [] && Asset::withoutGlobalScopes()
+            ->whereIn('id', $themeAssets)
+            ->whereIn('project_id', Project::withoutGlobalScopes()->where('team_id', $project->team_id)->select('id'))
+            ->count() !== count($themeAssets)) {
+            return response()->json(['message' => 'The theme is not valid: that background picture does not exist in this team\'s asset library.'], 422);
         }
 
         // A template brings its sections; a slide only keeps a section id that exists.

@@ -96,7 +96,7 @@ class PresentPayload
      * @param  bool  $includeHidden  false leaves hidden slides out altogether (the print view)
      * @return \Generator<int, string>
      */
-    public static function chunks(Deck $deck, bool $notes, bool $blankHidden, bool $includeHidden, DateTimeInterface $expires): \Generator
+    public static function chunks(Deck $deck, bool $notes, bool $blankHidden, bool $includeHidden, DateTimeInterface $expires, array $bind = []): \Generator
     {
         $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_INVALID_UTF8_SUBSTITUTE;
         $assetIds = [];
@@ -131,7 +131,7 @@ class PresentPayload
             $first = false;
         }
 
-        $map = self::assetMapForIds($deck, array_keys($assetIds), $expires);
+        $map = self::assetMapForIds($deck, array_keys($assetIds), $expires, $bind);
         yield '],"assets":'.($map === [] ? '{}' : json_encode($map, $flags)).'}';
     }
 
@@ -210,22 +210,26 @@ class PresentPayload
      * @param  list<array<string, mixed>>  $slides
      * @return array<string, array{url: string, thumb: string, w: int|null, h: int|null, mime: string|null, name: string|null}>
      */
-    public static function assetMap(Deck $deck, array $slides, DateTimeInterface $expires): array
+    public static function assetMap(Deck $deck, array $slides, DateTimeInterface $expires, array $bind = []): array
     {
-        return self::assetMapForIds($deck, self::assetIds($slides), $expires);
+        return self::assetMapForIds($deck, self::assetIds($slides), $expires, $bind);
     }
 
     /**
+     * $bind adds signed parameters to every URL: a live session's links carry `ls` (its token), so they stop working the
+     * moment the session ends instead of at the signature's expiry (EA-1 S-09).
+     *
      * @param  list<int>  $ids
+     * @param  array<string, string>  $bind
      * @return array<string, array{url: string, thumb: string, w: int|null, h: int|null, mime: string|null, name: string|null}>
      */
-    public static function assetMapForIds(Deck $deck, array $ids, DateTimeInterface $expires): array
+    public static function assetMapForIds(Deck $deck, array $ids, DateTimeInterface $expires, array $bind = []): array
     {
         $map = [];
         foreach (self::assets($deck, $ids) as $asset) {
             $map[(string) $asset->id] = [
-                'url' => URL::temporarySignedRoute('press.asset', $expires, ['asset' => $asset->id, 'v' => 'web'], absolute: false),
-                'thumb' => URL::temporarySignedRoute('press.asset', $expires, ['asset' => $asset->id, 'v' => 'thumb'], absolute: false),
+                'url' => URL::temporarySignedRoute('press.asset', $expires, ['asset' => $asset->id, 'v' => 'web'] + $bind, absolute: false),
+                'thumb' => URL::temporarySignedRoute('press.asset', $expires, ['asset' => $asset->id, 'v' => 'thumb'] + $bind, absolute: false),
                 'w' => $asset->width ? (int) $asset->width : null,
                 'h' => $asset->height ? (int) $asset->height : null,
                 'mime' => $asset->mime_type,

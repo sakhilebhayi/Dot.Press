@@ -8,13 +8,14 @@ import UpdateProfileInformationForm from '@/Pages/Profile/Partials/UpdateProfile
 
 defineProps({
     confirmsTwoFactorAuthentication: Boolean,
+    emailManagedByInfoDot: Boolean,
     sessions: Array,
 });
 </script>
 
 <template>
     <AppLayout title="Profile">
-        <UpdateProfileInformationForm v-if="$page.props.jetstream.canUpdateProfileInformation" :user="$page.props.auth.user" />
+        <UpdateProfileInformationForm v-if="$page.props.jetstream.canUpdateProfileInformation" :user="$page.props.auth.user" :email-managed="emailManagedByInfoDot" />
 
         <UpdatePasswordForm v-if="$page.props.jetstream.canUpdatePassword" />
 

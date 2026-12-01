@@ -37,7 +37,7 @@ class EcosystemSsoPostTest extends TestCase
      * A handoff token as InfoDot mints it. Written with the query builder because some platforms still share
      * InfoDot's older token table, which may have no expires_at column.
      */
-    private function token(User $user, bool $expired = false): string
+    private function token(User $user, bool $expired = false, array $abilities = ['ecosystem:read']): string
     {
         $plain = Str::random(40);
         $row = [
@@ -45,7 +45,7 @@ class EcosystemSsoPostTest extends TestCase
             'tokenable_id' => $user->getKey(),
             'name' => 'ecosystem-handoff',
             'token' => hash('sha256', $plain),
-            'abilities' => json_encode(['ecosystem:read']),
+            'abilities' => json_encode($abilities),
             'created_at' => now(),
             'updated_at' => now(),
         ];
@@ -69,6 +69,20 @@ class EcosystemSsoPostTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->assertStringNotContainsString($token, (string) $response->headers->get('Location'));
         $this->assertSame(0, DB::table('personal_access_tokens')->count(), 'the token is single use');
+    }
+
+    public function test_a_wildcard_api_token_cannot_be_redeemed_for_a_session(): void
+    {
+        $user = User::factory()->create();
+
+        foreach ([['*'], ['read', 'create'], []] as $abilities) {
+            $token = $this->token($user, abilities: $abilities);
+
+            $this->post('/auth/ecosystem', ['token' => $token], $this->fromInfodot())->assertStatus(303)->assertRedirect('/login');
+            $this->assertGuest();
+        }
+
+        $this->assertSame(3, DB::table('personal_access_tokens')->count(), 'a refused token is not spent');
     }
 
     public function test_a_post_from_another_site_is_refused_and_the_token_is_neither_spent_nor_echoed(): void

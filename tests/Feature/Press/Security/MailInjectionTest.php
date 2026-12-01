@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\DeckMention;
 use App\Notifications\ReviewDecided;
 use App\Notifications\ReviewRequested;
+use Laravel\Jetstream\Mail\TeamInvitation;
 use Tests\Feature\Press\AccessTestCase;
 
 /**
@@ -45,6 +46,28 @@ class MailInjectionTest extends AccessTestCase
 
         $this->assertPlain((string) (new ReviewRequested($this->deck->fresh(), $review, $requester))->toMail($this->owner)->render());
         $this->assertPlain((string) (new ReviewDecided($this->deck->fresh(), $review, $requester))->toMail($this->owner)->render());
+    }
+
+    public function test_a_team_invitation_mail_shows_the_team_name_as_plain_text(): void
+    {
+        $this->team->forceFill(['name' => 'Acme '.self::HOSTILE])->save();
+        $invitation = $this->team->teamInvitations()->create(['email' => 'invitee@example.test', 'role' => 'editor']);
+
+        $html = (string) (new TeamInvitation($invitation))->render();
+
+        $this->assertPlain($html);
+        $this->assertStringContainsString('Sign in to keep access', $html);
+    }
+
+    public function test_a_team_named_as_a_markdown_link_is_not_a_link_in_the_invitation(): void
+    {
+        $this->team->forceFill(['name' => '[click](https://evil.example)'])->save();
+        $invitation = $this->team->teamInvitations()->create(['email' => 'invitee@example.test', 'role' => 'editor']);
+
+        $html = (string) (new TeamInvitation($invitation))->render();
+
+        $this->assertStringNotContainsString('href="https://evil.example', $html);
+        $this->assertStringContainsString('[click](https://evil.example)', $html);
     }
 
     public function test_the_subject_line_cannot_carry_a_line_break(): void

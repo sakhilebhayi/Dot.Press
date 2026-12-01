@@ -11,6 +11,8 @@ import TextInput from '@/Components/TextInput.vue';
 
 const props = defineProps({
     user: Object,
+    // InfoDot owns the address (a linked account, or central sign-in on): shown, never edited here (EA-1 S-01).
+    emailManaged: Boolean,
 });
 
 const form = useForm({
@@ -149,11 +151,17 @@ const clearPhotoFileInput = () => {
                     required
                     autocomplete="username"
                     inputmode="email"
+                    :readonly="emailManaged"
+                    :aria-readonly="emailManaged ? 'true' : undefined"
+                    :aria-describedby="emailManaged ? 'email-managed-hint' : undefined"
                     :aria-invalid="form.errors.email ? 'true' : undefined"
                 />
+                <p v-if="emailManaged" id="email-managed-hint" class="pr-hint">
+                    Your email address is managed by InfoDot. Change it there and it follows here when you next sign in.
+                </p>
                 <InputError :message="form.errors.email" />
 
-                <div v-if="$page.props.jetstream.hasEmailVerification && user.email_verified_at === null">
+                <div v-if="! emailManaged && $page.props.jetstream.hasEmailVerification && user.email_verified_at === null">
                     <p class="pr-hint">
                         This email address is not verified.
 

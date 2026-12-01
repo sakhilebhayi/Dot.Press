@@ -263,18 +263,66 @@ class DeckAccess
         return $ids;
     }
 
-    /** May this person fetch the asset because a deck shared with them uses it? Team members reach assets through the team. */
+    /**
+     * May this person fetch the asset because a deck shared with them uses it? Team members reach assets through the
+     * team. Only decks of the asset's own team count, and only ids the deck's slides or theme actually name (or the
+     * poster frame of a video they name). Since S-04 this is reachable over HTTP (the signed file and download routes,
+     * see viewableAsset), so it relies on X-01: a person outside the team cannot put an id into a deck that it did not
+     * already use (OpApplier::assetRule).
+     */
     public static function canViewAssetThroughDeck(User $user, Asset $asset): bool
     {
-        $deckIds = DB::table('deck_shares')->where('user_id', $user->id)->pluck('deck_id');
+        $teamId = Project::withoutGlobalScopes()->whereKey($asset->project_id)->value('team_id');
+        if ($teamId === null) {
+            return false;
+        }
 
-        foreach (Deck::withoutGlobalScopes()->whereIn('id', $deckIds)->get() as $deck) {
-            if (self::can($user, $deck, 'view') && self::deckUsesAsset($deck, $asset->id)) {
+        $decks = Deck::withoutGlobalScopes()
+            ->whereIn('id', DB::table('deck_shares')->where('user_id', $user->id)->select('deck_id'))
+            ->whereIn('project_id', Project::withoutGlobalScopes()->where('team_id', $teamId)->select('id'))
+            ->get();
+
+        foreach ($decks as $deck) {
+            if (! self::can($user, $deck, 'view')) {
+                continue;
+            }
+
+            $used = self::assetIdsOfDeck($deck);
+            if (in_array($asset->id, $used, true)) {
+                return true;
+            }
+
+            if ($asset->kind === 'poster' && $used !== [] && Asset::withoutGlobalScopes()
+                ->whereIn('id', $used)
+                ->where('kind', 'video')
+                ->get(['id', 'metadata'])
+                ->contains(fn (Asset $video) => (int) ($video->metadata['poster_asset_id'] ?? 0) === $asset->id)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * The asset with this id when the person may view it: through their teams (the Asset model's own scope), or else
+     * through a deck shared with them that uses it. Null otherwise, so an id the person may not see answers exactly
+     * like an id that does not exist.
+     */
+    public static function viewableAsset(User $user, int|string $id): ?Asset
+    {
+        if (! ctype_digit((string) $id)) {
+            return null;
+        }
+
+        $asset = Asset::query()->find((int) $id);
+        if ($asset !== null) {
+            return $asset;
+        }
+
+        $asset = Asset::withoutGlobalScopes()->find((int) $id);
+
+        return $asset !== null && self::canViewAssetThroughDeck($user, $asset) ? $asset : null;
     }
 
     public static function shareFor(User $user, Deck $deck): ?DeckShare

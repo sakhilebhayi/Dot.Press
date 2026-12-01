@@ -65,6 +65,7 @@ class PresentSessionController extends Controller
         return $this->page($request, $deck, 'Presenter', 'player', true, [
             'exitUrl' => $this->exitUrl($request),
             'audienceUrl' => route('press.audience', $deck, absolute: false),
+            'canShare' => self::mayBroadcast($request->user(), $deck),
         ]);
     }
 
@@ -107,7 +108,7 @@ class PresentSessionController extends Controller
     {
         $session = $this->liveSession($token);
 
-        return JsonStream::response($request, PresentPayload::chunks($this->deckOf($session), notes: false, blankHidden: true, includeHidden: true, expires: $this->expiresAt($session)));
+        return JsonStream::response($request, PresentPayload::chunks($this->deckOf($session), notes: false, blankHidden: true, includeHidden: true, expires: $this->expiresAt($session), bind: ['ls' => $session->token]));
     }
 
     // ---- sessions (signed-in, API) ---------------------------------------------------------------------------
@@ -115,6 +116,7 @@ class PresentSessionController extends Controller
     public function store(Request $request, Deck $deck): JsonResponse
     {
         $this->authorize('view', $deck);
+        abort_unless(self::mayBroadcast($request->user(), $deck), 403, 'Only the owner of this deck can start a public live link for it.');
 
         $data = $request->validate([
             'slide_index' => ['nullable', 'integer', 'min:0', 'max:5000'],
@@ -213,7 +215,7 @@ class PresentSessionController extends Controller
         return Inertia::render('Press/Audience', [
             'deck' => PresentPayload::deckHeader($deck),
             'slides' => $slides,
-            'assets' => PresentPayload::assetMap($deck, $slides, $expires),
+            'assets' => PresentPayload::assetMap($deck, $slides, $expires, ['ls' => $session->token]),
             'follow' => ['token' => $session->token],
             'channelKey' => null,
         ]);
@@ -300,6 +302,12 @@ class PresentSessionController extends Controller
     /** A signed asset URL (see PresentPayload::assetMap). No session, no cookie: the signature is the permission. */
     public function asset(Request $request, int $asset): SymfonyResponse
     {
+        // A live session's picture links die with the session (EA-1 S-09); `ls` is covered by the signature.
+        if ($request->has('ls')) {
+            $live = PresentSession::where('token', (string) $request->query('ls'))->first();
+            abort_unless($live !== null && $this->isLive($live), 410);
+        }
+
         $asset = Asset::withoutGlobalScopes()->findOrFail($asset);
         $variant = (string) $request->query('v', 'web');
         $path = match ($variant) {
@@ -442,8 +450,29 @@ class PresentSessionController extends Controller
             $deck = Deck::withoutGlobalScopes()->find($session->deck_id);
             $user = User::find($session->user_id);
 
-            return $deck !== null && $user !== null && $deck->archived_at === null && DeckAccess::can($user, $deck, 'present');
+            return $deck !== null && $user !== null && $deck->archived_at === null && self::mayBroadcast($user, $deck);
         });
+    }
+
+    /**
+     * A live link is public: anyone holding it follows the deck without signing in. So it may only be made by someone
+     * whose own sharing choice it would be (EA-1 S-03): the deck's owner, or a member of the deck's team on a deck the
+     * team can already see. A person given a deck by name, or a private deck, can still present from the signed-in
+     * presenter pages, just not publish it.
+     */
+    public static function mayBroadcast(User $user, Deck $deck): bool
+    {
+        if (! DeckAccess::can($user, $deck, 'present')) {
+            return false;
+        }
+
+        if (DeckAccess::can($user, $deck, 'manage')) {
+            return true;
+        }
+
+        $team = DeckAccess::teamOf($deck);
+
+        return $deck->visibility !== 'private' && $team !== null && DeckAccess::teamRoleKey($user, $team) !== null;
     }
 
     private function ownSession(Request $request, string $token): PresentSession

@@ -9,7 +9,11 @@ use App\Actions\Jetstream\DeleteUser;
 use App\Actions\Jetstream\InviteTeamMember;
 use App\Actions\Jetstream\RemoveTeamMember;
 use App\Actions\Jetstream\UpdateTeamName;
+use App\Http\Controllers\TeamInvitationController;
+use App\Support\CentralSignIn;
+use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Jetstream\Http\Controllers\TeamInvitationController as JetstreamTeamInvitationController;
 use Laravel\Jetstream\Jetstream;
 
 class JetstreamServiceProvider extends ServiceProvider
@@ -19,7 +23,8 @@ class JetstreamServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Accepting an invitation adds the signed-in person, and only when it was sent to their address (EA-1 S-01).
+        $this->app->bind(JetstreamTeamInvitationController::class, TeamInvitationController::class);
     }
 
     /**
@@ -36,6 +41,12 @@ class JetstreamServiceProvider extends ServiceProvider
         Jetstream::removeTeamMembersUsing(RemoveTeamMember::class);
         Jetstream::deleteTeamsUsing(DeleteTeam::class);
         Jetstream::deleteUsersUsing(DeleteUser::class);
+
+        // The profile form shows the email address read-only when InfoDot owns it (EA-1 S-01).
+        Jetstream::inertia()->whenRendering('Profile/Show', fn (Request $request, array $data) => [
+            ...$data,
+            'emailManagedByInfoDot' => $request->user() !== null && CentralSignIn::managesEmail($request->user()),
+        ]);
     }
 
     /**
