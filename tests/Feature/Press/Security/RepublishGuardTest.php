@@ -108,10 +108,23 @@ class RepublishGuardTest extends AccessTestCase
         $this->actingAs($this->admin)->getJson('/api/decks/'.$id)->assertNotFound();
     }
 
-    public function test_a_teammate_given_a_private_deck_cannot_turn_it_into_a_team_copy(): void
+    public function test_a_read_only_holder_of_a_private_deck_cannot_duplicate_it(): void
     {
         $private = $this->makeDeck('private', 'Board only');
         DeckShare::create(['deck_id' => $private->id, 'user_id' => $this->admin->id, 'role' => 'viewer']);
+        $commenter = $this->member('editor', 'Cora Commenter');
+        DeckShare::create(['deck_id' => $private->id, 'user_id' => $commenter->id, 'role' => 'commenter']);
+
+        $before = Deck::withoutGlobalScopes()->count();
+        $this->actingAs($this->admin)->postJson('/api/decks/'.$private->id.'/duplicate')->assertForbidden();
+        $this->actingAs($commenter)->postJson('/api/decks/'.$private->id.'/duplicate')->assertForbidden();
+        $this->assertSame($before, Deck::withoutGlobalScopes()->count());
+    }
+
+    public function test_an_editor_of_a_private_deck_gets_a_private_copy(): void
+    {
+        $private = $this->makeDeck('private', 'Board only');
+        DeckShare::create(['deck_id' => $private->id, 'user_id' => $this->admin->id, 'role' => 'editor']);
 
         $id = $this->actingAs($this->admin)->postJson('/api/decks/'.$private->id.'/duplicate')->assertCreated()->json('id');
 
