@@ -4,6 +4,8 @@ namespace App\Services\Press\Intel;
 
 use App\Models\AiUsageLog;
 use App\Models\User;
+use App\Services\Ai\AiQuota;
+use App\Services\Ai\AiQuotaReservation;
 use App\Services\Ai\SafetyGuard;
 
 /**
@@ -17,17 +19,27 @@ final class IntelGate
 
     public function remaining(User $user): int
     {
-        $used = AiUsageLog::withoutGlobalScopes()
-            ->where('user_id', $user->id)
-            ->whereDate('created_at', now()->toDateString())
-            ->count();
-
-        return max(0, (int) config('ai.limits.daily_quota', 100) - $used);
+        return AiQuota::remaining((int) $user->id);
     }
 
     public function affords(User $user, int $cost): bool
     {
         return $this->remaining($user) >= $cost;
+    }
+
+    /**
+     * Reserves `$cost` quota units before a model call (EA-2, X-12: a read-then-call check let concurrent calls all
+     * pass), or null when the quota cannot cover it. Hand the reservation to record(), and give back what was not
+     * used with release().
+     */
+    public function reserve(User $user, int $cost, string $action, ?int $deckId = null): ?AiQuotaReservation
+    {
+        return AiQuota::reserve($user, $cost, $action, ['deck_id' => $deckId]);
+    }
+
+    public function release(?AiQuotaReservation $reservation): void
+    {
+        AiQuota::release($reservation);
     }
 
     /** The reason text would be refused by the safety guard, or null. Long texts are checked in chunks. */
@@ -49,15 +61,16 @@ final class IntelGate
     }
 
     /**
-     * Record one model call. `$cost` quota units are charged (one row each, the first carries the detail).
+     * Record one model call. `$cost` quota units are charged (one row each, the first carries the detail); rows reserved
+     * with reserve() are filled first.
      *
      * @param  array<string, mixed>  $meta
      */
-    public function record(User $user, ?int $deckId, string $action, string $prompt, bool $ok, array $usage, ?string $error, int $latencyMs, int $cost, array $meta = []): void
+    public function record(User $user, ?int $deckId, string $action, string $prompt, bool $ok, array $usage, ?string $error, int $latencyMs, int $cost, array $meta = [], ?AiQuotaReservation $reservation = null): void
     {
         $max = (int) config('ai.logging.max_prompt_chars', 5000);
         for ($i = 0; $i < max(1, $cost); $i++) {
-            AiUsageLog::create([
+            AiQuota::record($reservation, [
                 'user_id' => $user->id,
                 'deck_id' => $deckId,
                 'action' => $action,

@@ -8,6 +8,7 @@ use App\Models\Deck;
 use App\Models\DeckExport;
 use App\Services\Press\Export\ExportPreflight;
 use App\Services\Press\Export\ExportService;
+use App\Services\Press\Housekeeping\ExportPruner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,15 +26,18 @@ class DeckExportController extends Controller
     public static function present(DeckExport $e): array
     {
         $live = $e->status === 'done' && ($e->expires_at === null || $e->expires_at->isFuture()) && $e->path !== null;
+        // EA-2 (O-02): an export whose worker died stays queued/running in the table until housekeeping fails it; the
+        // client is told it failed as soon as it has been stuck for an hour, so it never shows "running" forever.
+        $stuck = ExportPruner::isStuck($e);
 
         return [
             'id' => $e->id,
             'deck_id' => $e->deck_id,
             'format' => $e->format,
-            'status' => $e->status,
+            'status' => $stuck ? 'failed' : $e->status,
             'options' => $e->options ?: new \stdClass,
             'size' => (int) $e->size,
-            'error' => $e->error,
+            'error' => $stuck ? ExportPruner::STUCK_MESSAGE : $e->error,
             'created_at' => optional($e->created_at)->toIso8601String(),
             'finished_at' => optional($e->finished_at)->toIso8601String(),
             'expires_at' => optional($e->expires_at)->toIso8601String(),

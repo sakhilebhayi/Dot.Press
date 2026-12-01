@@ -2,9 +2,11 @@
 
 namespace App\Actions\Jetstream;
 
+use App\Models\DeckExport;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Press\Privacy\PurgedFiles;
 use Illuminate\Support\Facades\DB;
 use Laravel\Jetstream\Contracts\DeletesTeams;
 use Laravel\Jetstream\Contracts\DeletesUsers;
@@ -17,17 +19,25 @@ class DeleteUser implements DeletesUsers
     public function __construct(protected DeletesTeams $deletesTeams) {}
 
     /**
-     * Delete the given user.
+     * Delete the given user. Files on disk that belonged only to what is deleted (asset directories of the projects
+     * that go with the owned teams, the person's export files) are deleted after the transaction commits (EA-2,
+     * D-02); projects handed over to a team's owner keep theirs.
      */
     public function delete(User $user): void
     {
+        $files = PurgedFiles::forUser($user);
+
         DB::transaction(function () use ($user) {
             $this->deleteTeams($user);
             $this->handOverProjects($user);
             $user->deleteProfilePhoto();
             $user->tokens->each->delete();
+            // The person's own exports (rows here, files after commit); otherwise they would outlive the account.
+            DeckExport::query()->where('user_id', $user->id)->delete();
             $user->delete();
         });
+
+        $files->deleteAfterCommit();
     }
 
     /**

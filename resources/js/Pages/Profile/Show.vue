@@ -1,6 +1,7 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
 import DeleteUserForm from '@/Pages/Profile/Partials/DeleteUserForm.vue';
+import DownloadMyDataForm from '@/Pages/Profile/Partials/DownloadMyDataForm.vue';
 import LogoutOtherBrowserSessionsForm from '@/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue';
 import TwoFactorAuthenticationForm from '@/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue';
 import UpdatePasswordForm from '@/Pages/Profile/Partials/UpdatePasswordForm.vue';
@@ -25,6 +26,8 @@ defineProps({
         />
 
         <LogoutOtherBrowserSessionsForm :sessions="sessions" />
+
+        <DownloadMyDataForm />
 
         <DeleteUserForm v-if="$page.props.jetstream.hasAccountDeletionFeatures" />
     </AppLayout>
