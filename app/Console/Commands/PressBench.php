@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Asset;
 use App\Models\Deck;
 use App\Models\DeckChange;
+use App\Models\PresentSession;
 use App\Models\Project;
 use App\Models\Slide;
 use App\Models\User;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -56,10 +58,10 @@ use Throwable;
  */
 class PressBench extends Command
 {
-    private const SECTIONS = ['doc', 'ops', 'changes', 'versions', 'library', 'hash', 'presence', 'locks', 'export', 'import', 'present', 'asset', 'prune'];
+    private const SECTIONS = ['doc', 'ops', 'changes', 'versions', 'library', 'hash', 'presence', 'locks', 'poll', 'export', 'import', 'present', 'asset', 'prune'];
 
     protected $signature = 'press:bench
-        {--only= : Comma separated sections (doc, ops, changes, versions, library, hash, presence, locks, export, import, present, asset, prune)}
+        {--only= : Comma separated sections (doc, ops, changes, versions, library, hash, presence, locks, poll, export, import, present, asset, prune)}
         {--sizes=10,100,300 : Deck sizes in slides}
         {--runs=5 : Repetitions per timing (median is reported)}
         {--json= : Write the results to this JSON file}
@@ -67,7 +69,7 @@ class PressBench extends Command
         {--use-current-db : Use the configured database instead of the throw-away benchmark file}
         {--seed-only : Only create the benchmark decks (for the browser benchmark) and print their ids}
         {--tokens=0 : With --seed-only: also create this many editor users with bearer tokens, written to storage/app/bench/tokens.txt}
-        {--worker= : Internal: run as a child worker (ops, presence, export, import, asset)}
+        {--worker= : Internal: run as a child worker (ops, presence, poll, export, import, asset)}
         {--args= : Internal: JSON arguments for the worker}';
 
     protected $description = 'Benchmark Dot.Press with large decks (development only, refuses to run in production).';
@@ -640,6 +642,70 @@ class PressBench extends Command
         $this->summariseWorkers('locks', '4_writers_4_decks', $sep);
     }
 
+    /**
+     * EA-5 P-02: a live presentation with 100 followers. Ten processes poll /live/{token}/state 100 times each (1000
+     * polls: 100 followers for ten seconds), while one editor saves 30 batches to another deck of the same file. Run
+     * once with the rate limiter counting in the database (the R-40 setting) and once in the limiter file store.
+     */
+    private function sectionPoll(array $sizes, int $runs): void
+    {
+        $deck = $this->deck(min($sizes));
+        @mkdir(storage_path('app/bench/limiter'), 0775, true);
+        foreach (['database', 'limiter'] as $store) {
+            $session = PresentSession::create([
+                'deck_id' => $deck->id, 'user_id' => $this->user->id, 'token' => Str::random(40), 'slide_index' => 0, 'step' => 0,
+                'state' => ['rev' => 1, 'cover' => null, 'remote_key' => Str::random(32)], 'command' => ['queue' => []], 'last_seen' => now(),
+            ]);
+            $editorDeck = $this->freshDeck(min($sizes), 'poll-editor');
+            $jobs = [];
+            for ($i = 0; $i < 10; $i++) {
+                $jobs[] = ['poll', ['token' => $session->token, 'polls' => 100, 'store' => $store, 'index' => $i]];
+            }
+            $jobs[] = ['ops', ['deck' => $editorDeck->id, 'batches' => 30, 'ops' => 5, 'index' => 0, 'pause_ms' => 150]];
+            $results = $this->spawnMix($jobs);
+            $editor = array_pop($results);
+            $results[0]['wall_ms'] = $editor['wall_ms'] ?? null;
+            $this->summariseWorkers('poll', "{$store}.100_followers", $results);
+            $this->put('poll', "{$store}.100_followers.db_writes_per_poll", array_sum(array_column($results, 'writes')) / max(1, array_sum(array_map(fn ($r) => count($r['latencies'] ?? []), $results))));
+            $this->put('poll', "{$store}.100_followers.write_transactions_per_poll", array_sum(array_column($results, 'write_txns')) / max(1, array_sum(array_map(fn ($r) => count($r['latencies'] ?? []), $results))));
+            $this->summariseWorkers('poll', "{$store}.editor_meanwhile", [$editor]);
+        }
+    }
+
+    /**
+     * Start several workers of different kinds at once and wait for all of them.
+     *
+     * @param  list<array{0: string, 1: array<string, mixed>}>  $jobs
+     * @return list<array<string, mixed>>
+     */
+    private function spawnMix(array $jobs): array
+    {
+        $procs = [];
+        $wall = microtime(true);
+        foreach ($jobs as [$worker, $args]) {
+            $args['db'] = $this->dbPath;
+            $p = new Process([PHP_BINARY, base_path('artisan'), 'press:bench', '--worker='.$worker, '--args='.json_encode($args), '--no-ansi'], base_path(), null, null, 600);
+            $p->start();
+            $procs[] = $p;
+        }
+        $out = [];
+        foreach ($procs as $p) {
+            $p->wait();
+            $res = ['ok' => false, 'error' => trim($p->getErrorOutput())];
+            foreach (array_reverse(explode("\n", trim($p->getOutput()))) as $line) {
+                $decoded = json_decode($line, true);
+                if (is_array($decoded) && array_key_exists('ok', $decoded)) {
+                    $res = $decoded;
+                    break;
+                }
+            }
+            $out[] = $res;
+        }
+        $out[count($out) - 1]['wall_ms'] = (microtime(true) - $wall) * 1000;
+
+        return $out;
+    }
+
     /** PDF and PPTX: time and peak memory, and the largest deck that survives a 128 MB memory limit. */
     private function sectionExport(array $sizes, int $runs): void
     {
@@ -946,6 +1012,7 @@ class PressBench extends Command
             $out = match ($worker) {
                 'ops' => $this->workerOps($a),
                 'presence' => $this->workerPresence($a),
+                'poll' => $this->workerPoll($a),
                 'export' => $this->workerExport($a),
                 'import' => $this->workerImport($a),
                 'present' => $this->workerPresent($a),
@@ -998,9 +1065,52 @@ class PressBench extends Command
                 }
             }
             $lat[] = round((hrtime(true) - $t) / 1e6, 1);
+            if (! empty($a['pause_ms'])) {
+                usleep((int) $a['pause_ms'] * 1000);
+            }
         }
 
         return ['ok' => true, 'latencies' => $lat, 'errors' => $errors, 'locked' => $locked, 'queries' => count($this->queries), 'lock_spans' => array_map(fn ($ms) => round($ms, 1), $this->lockSpans)];
+    }
+
+    /** @return array<string, mixed> */
+    private function workerPoll(array $a): array
+    {
+        // The limiter counts where this pass says: the database cache table, or the limiter file store.
+        config(['cache.stores.limiter.path' => storage_path('app/bench/limiter')]);
+        $limiter = app(RateLimiter::class);
+        (new \ReflectionProperty($limiter, 'cache'))->setValue($limiter, Cache::store((string) $a['store']));
+
+        $lat = [];
+        $errors = 0;
+        $locked = 0;
+        $writes = 0;
+        $txns = 0;
+        $firstError = null;
+        for ($i = 0; $i < $a['polls']; $i++) {
+            $t = hrtime(true);
+            try {
+                $r = $this->hit('GET', '/live/'.$a['token'].'/state');
+                $writes += count(array_filter($this->queries, fn ($q) => preg_match('/^\s*(insert|update|delete)\b/i', $q['sql']) === 1));
+                $txns += count($this->lockSpans);
+                if ($r['status'] >= 400) {
+                    $errors++;
+                    $firstError ??= $r['status'].' '.mb_substr($r['body'], 0, 160);
+                    if (str_contains($r['body'], 'locked')) {
+                        $locked++;
+                    }
+                }
+            } catch (Throwable $e) {
+                $errors++;
+                $firstError ??= mb_substr($e->getMessage(), 0, 160);
+                if (str_contains($e->getMessage(), 'locked')) {
+                    $locked++;
+                }
+            }
+            $lat[] = round((hrtime(true) - $t) / 1e6, 2);
+        }
+
+        return ['ok' => true, 'latencies' => $lat, 'errors' => $errors, 'locked' => $locked, 'writes' => $writes, 'write_txns' => $txns, 'first_error' => $firstError];
     }
 
     /** @return array<string, mixed> */

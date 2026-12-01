@@ -47,6 +47,16 @@ return [
             'lock_table' => env('DB_CACHE_LOCK_TABLE'),
         ],
 
+        // EA-5 P-02: the rate limiter's own store. Counters are short-lived and written on every throttled request, so
+        // they are kept in small locked files instead of the SQLite file (one write lock for the whole app). See
+        // App\Support\Cache\LimiterFileStore.
+        'limiter' => [
+            'driver' => 'limiter-file',
+            'path' => env('CACHE_LIMITER_PATH', storage_path('framework/cache/limiter')),
+            'prune_lottery' => [1, 500],
+            'prune_max' => 2000,
+        ],
+
         'file' => [
             'driver' => 'file',
             'path' => storage_path('framework/cache/data'),
@@ -111,6 +121,13 @@ return [
     | that reason, you may prefix every cache key to avoid collisions.
     |
     */
+
+    /*
+    | The store the rate limiter counts in (Laravel reads `cache.limiter`). The default keeps every throttle counter out
+    | of the database; CACHE_LIMITER=database puts them back in the default store's table.
+    */
+
+    'limiter' => env('CACHE_LIMITER', 'limiter'),
 
     'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-cache-'),
 
