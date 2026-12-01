@@ -59,3 +59,45 @@
 
 /* the bar has the library's hairline under it (the library, the account pages and the editor share it) */
 .pr .dh { border-bottom: 1px solid var(--line); }
+
+/* EA-4 E-02: the notification centre (dot-ui DotBell, panel form). Press's panel colours; an unread row is an ink dot and a
+   heavier title (a dot per item, as on the spine), never the package's amber edge: amber stays "here" and focus. The whole
+   row is the link, 44px and up, with Press's focus ring. */
+.pr-bell .dh-bellpanel { max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.pr-bell .dh-panel__title { margin: 0; }
+.pr-bell .dh-mark:focus-visible,
+.pr-bell .pr-bell__item:focus-visible {
+    /* inset, because the scrolling panel clips anything outside a row; amber ring with an ink edge, as everywhere in Press */
+    outline: none;
+    box-shadow: var(--focus-ring-inset, inset 0 0 0 2px var(--focus), inset 0 0 0 3px var(--ink));
+}
+.pr-bell .dh-mark:disabled { cursor: progress; opacity: 0.6; }
+.pr-bell .pr-bell__list { margin: 0; }
+.pr-bell .pr-bell__row { border-bottom: 1px solid var(--line); }
+.pr-bell .pr-bell__row:last-child { border-bottom: 0; }
+.pr-bell .pr-bell__item {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    min-height: 44px;
+    padding: 10px 12px;
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: var(--r-1, 4px);
+}
+.pr-bell a.pr-bell__item:hover { background: color-mix(in srgb, var(--ink) 6%, var(--sheet)); }
+.pr-bell .pr-bell__dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--ink); }
+.pr-bell .pr-bell__row[data-read] .pr-bell__dot { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.pr-bell .pr-bell__body { display: grid; gap: 2px; min-width: 0; }
+.pr-bell .pr-bell__title { font-size: 0.875rem; font-weight: 600; line-height: 1.35; }
+.pr-bell .pr-bell__row[data-read] .pr-bell__title { font-weight: 400; color: var(--ink-2); }
+.pr-bell .pr-bell__deck { overflow: hidden; color: var(--ink-2); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.pr-bell .pr-bell__excerpt { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 0.8125rem; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pr-bell .pr-bell__meta { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.pr-bell .pr-bell__item--gone { color: var(--ink-2); }
+.pr-bell .pr-bell__state { display: grid; gap: 8px; justify-items: start; }
+.pr-bell .pr-bell__msg { margin: 0; }
+.pr-bell .pr-bell__foot { display: flex; justify-content: center; padding: 4px; border-top: 1px solid var(--line); }
+.pr-bell .pr-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.pr-bell .dh-panel__item[data-unread] { box-shadow: none; }
