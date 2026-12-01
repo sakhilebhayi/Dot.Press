@@ -7,7 +7,7 @@
 //   - the count refreshes at most every two minutes while the tab is visible (GET /api/notifications/count), never faster
 //     than every 60 s, so a long editing session still sees new mentions without the page reloading.
 // Unread rows carry an ink dot and a heavier title; amber stays reserved for "here" and focus (The Spine).
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import DotBell from '@/dot-ui/DotBell.vue';
 
@@ -23,6 +23,9 @@ const nextPage = ref(null);
 const state = ref('idle'); // idle | loading | ready | error
 const loadingMore = ref(false);
 const status = ref(''); // polite live-region text for screen readers
+const heading = ref(null);
+const bell = ref(null);
+const markBtn = ref(null);
 
 const http = () => window.axios;
 
@@ -69,7 +72,18 @@ async function open(item, e) {
     if (item.url) router.visit(item.url);
 }
 
+// R3-04: "Mark all read" removes itself once nothing is unread. If it had focus, focus moves to the panel heading (so it
+// never drops to the page body) and the live region says what happened.
+function keepFocusInPanel(hadFocus) {
+    if (!hadFocus) return;
+    nextTick(() => {
+        if (markBtn.value && document.contains(markBtn.value)) markBtn.value.focus();
+        else heading.value?.focus();
+    });
+}
+
 async function markAll() {
+    const hadFocus = !!markBtn.value && document.activeElement === markBtn.value;
     const before = items.value.map((i) => i.read);
     items.value.forEach((i) => { i.read = true; });
     setUnread(0);
@@ -82,6 +96,7 @@ async function markAll() {
         status.value = 'Could not mark them as read. Try again.';
         refreshCount();
     }
+    keepFocusInPanel(hadFocus);
 }
 
 async function refreshCount() {
@@ -122,7 +137,15 @@ function poll() {
 function onVisible() {
     if (document.visibilityState === 'visible') poll();
 }
+// R3-05: the panel is a labelled region, not a menu. The shared DotBell (dot-ui, synced, not edited here) prints
+// aria-haspopup="true", which promises a menu; the button keeps aria-expanded and aria-controls and loses that. The
+// attribute is static in DotBell's template, so Vue never puts it back. (The same fix is due upstream in dot-ui.)
+function regionSemantics() {
+    bell.value?.$el?.querySelector?.('[data-dh-menu-trigger]')?.removeAttribute('aria-haspopup');
+}
+
 onMounted(() => {
+    regionSemantics();
     document.addEventListener('dot:menu-open', onMenuOpen);
     document.addEventListener('visibilitychange', onVisible);
     timer = window.setInterval(poll, POLL_MS);
@@ -137,10 +160,10 @@ defineExpose({ load, refreshCount });
 </script>
 
 <template>
-    <DotBell :id="PANEL_ID" :count="unread" label="Notifications" panel-label="Notifications" class="pr-bell">
+    <DotBell ref="bell" :id="PANEL_ID" :count="unread" label="Notifications" panel-label="Notifications" class="pr-bell">
         <div class="dh-panel__head">
-            <h2 class="dh-panel__title">Notifications</h2>
-            <button v-if="hasUnread && state === 'ready' && items.length" type="button" class="dh-mark" @click="markAll">Mark all read</button>
+            <h2 ref="heading" class="dh-panel__title" tabindex="-1">Notifications</h2>
+            <button v-if="hasUnread && state === 'ready' && items.length" ref="markBtn" type="button" class="dh-mark" @click="markAll">Mark all read</button>
         </div>
 
         <p v-if="state === 'loading' || state === 'idle'" class="dh-panel__empty pr-bell__state" role="status">Loading notifications…</p>

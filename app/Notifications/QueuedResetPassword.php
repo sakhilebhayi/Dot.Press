@@ -23,7 +23,7 @@ class QueuedResetPassword extends ResetPassword implements ShouldQueue
         $mail = parent::toMail($notifiable);
 
         return $mail instanceof MailMessage
-            ? $mail->salutation("Regards,  \n".MailText::plain((string) config('mail.brand', 'Dot.Press'), 60))
+            ? $mail->salutation(MailText::line("Regards,  \n".MailText::plain((string) config('mail.brand', 'Dot.Press'), 60)))
             : $mail;
     }
 }

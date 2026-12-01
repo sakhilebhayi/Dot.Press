@@ -55,12 +55,15 @@
 .pr .pr-field[aria-invalid='true'] { border-color: var(--bad); }
 .pr .pr-field[type='file'] { height: auto; padding: 8px 10px; }
 .pr-check { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; font-size: var(--t-md); color: var(--ink); cursor: pointer; }
-.pr-checkbox { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: transparent; display: inline-grid; place-items: center; cursor: pointer; box-shadow: none; transition: background-color var(--d-2) var(--ease-settle); }
-.pr-checkbox::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--paper); transform: scale(0); transition: transform var(--d-3) var(--spring); }
+/* R3-07: a checkbox is a square with a tick, never a round bead: beads in The Spine are state, and a round input reads as
+   "choose one" (a radio). Ink edge, ink fill when on, the paper-coloured tick drawn as a rotated corner. */
+.pr-checkbox { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--ink); border-radius: var(--r-1); background: transparent; display: inline-grid; place-items: center; cursor: pointer; box-shadow: none; transition: background-color var(--d-2) var(--ease-settle); }
+.pr-checkbox::after { content: ''; width: 5px; height: 10px; margin-top: -2px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0); transition: transform var(--d-3) var(--spring); }
 .pr-checkbox:checked { background-color: var(--ink); background-image: none; border-color: var(--ink); color: var(--ink); }
-.pr-checkbox:checked::after { transform: scale(1); }
+.pr-checkbox:checked::after { transform: rotate(45deg) scale(1); }
 .pr-checkbox:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pr .pr-checkbox:focus { box-shadow: none; }
+.pr .pr-checkbox:focus-visible { box-shadow: var(--focus-ring); }
 
 .pr .pr-btn--danger-solid { background: var(--bad); border-color: var(--bad); color: var(--paper); }
 .pr .pr-btn--danger-solid:hover { background: color-mix(in srgb, var(--bad) 80%, var(--ink)); border-color: color-mix(in srgb, var(--bad) 80%, var(--ink)); }

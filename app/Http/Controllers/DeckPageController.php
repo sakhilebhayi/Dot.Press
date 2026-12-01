@@ -56,6 +56,8 @@ class DeckPageController extends Controller
             'me' => ['id' => $user->id, 'name' => $user->name],
             'ai' => ['mode' => config('ai.provider', 'mock') === 'anthropic' ? 'ai' : 'local'],
             'startSlide' => $request->query('slide'),
+            // R3-09: a mention link names its comment thread; the editor opens the comments panel on it.
+            'startComment' => ctype_digit((string) $request->query('comment', '')) ? (int) $request->query('comment') : null,
         ];
 
         // A deck that is too big to write into the page is fetched by the page from the streaming document endpoint.

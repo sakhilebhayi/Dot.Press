@@ -6,6 +6,7 @@ use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DeckPageController;
 use App\Http\Controllers\DependencyPatchController;
 use App\Http\Controllers\EmailPreferencesController;
+use App\Http\Controllers\EmailUnsubscribeController;
 use App\Http\Controllers\EntitlementController;
 use App\Http\Controllers\GuardianHealthController;
 use App\Http\Controllers\PersonalDataExportController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Controllers\SharedDeckController;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\PrivateShareResponse;
+use App\Models\User;
 use App\Support\CentralSignIn;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -31,6 +33,17 @@ Route::post('/csp-report', CspReportController::class)
     ->withoutMiddleware('web')
     ->middleware('throttle:60,1,csp-report')
     ->name('csp.report');
+
+// R3-11: List-Unsubscribe on optional mail. Signed per person and category (PressMail::optional). The one-click POST comes
+// from the mail provider with no session or CSRF token, so it runs outside the web group, like the CSP report.
+Route::post('/email/unsubscribe/{user}/{category}', [EmailUnsubscribeController::class, 'oneClick'])
+    ->withoutMiddleware('web')
+    ->middleware(['signed', 'throttle:30,1,press-unsubscribe'])
+    ->whereNumber('user')->whereIn('category', array_keys(User::EMAIL_CATEGORIES))
+    ->name('press.email.unsubscribe');
+Route::get('/email/unsubscribe/{user}/{category}', [EmailUnsubscribeController::class, 'show'])
+    ->whereNumber('user')->whereIn('category', array_keys(User::EMAIL_CATEGORIES))
+    ->name('press.email.unsubscribe.show');
 
 // Links minted before the token moved into a POST body carried it in the URL. They are no longer honoured:
 // the visitor is sent to the normal sign-in page and the token in the URL is never read.

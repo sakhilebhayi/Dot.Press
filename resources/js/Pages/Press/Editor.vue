@@ -26,6 +26,7 @@ const props = defineProps({
     me: { type: Object, required: true },
     ai: { type: Object, default: () => ({ mode: 'local' }) },
     startSlide: { type: [String, Number], default: null },
+    startComment: { type: Number, default: null },
 });
 
 const editor = useEditor(props);

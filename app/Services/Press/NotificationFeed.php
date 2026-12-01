@@ -29,17 +29,20 @@ final class NotificationFeed
             $data = $n->data;
             $deck = $decks->get((int) ($data['deck_id'] ?? 0));
             $slideId = isset($data['slide_id']) && is_numeric($data['slide_id']) ? (int) $data['slide_id'] : null;
+            $threadId = $data['thread_id'] ?? $data['comment_id'] ?? null;
+            $threadId = is_numeric($threadId) ? (int) $threadId : null;
 
             return [
                 'id' => $n->id,
                 'kind' => (string) ($data['kind'] ?? 'other'),
                 'title' => self::title($data),
                 'excerpt' => isset($data['excerpt']) ? (string) $data['excerpt'] : null,
+                'count' => max(1, (int) ($data['count'] ?? 1)),
                 'deck' => [
                     'id' => (int) ($data['deck_id'] ?? 0) ?: null,
                     'title' => $deck !== null ? (string) $deck->title : (string) ($data['deck_title'] ?? ''),
                 ],
-                'url' => $deck instanceof Deck ? DeckLinks::editorPath($deck, $slideId) : null,
+                'url' => $deck instanceof Deck ? DeckLinks::editorPath($deck, $slideId, $threadId) : null,
                 'read' => $n->read_at !== null,
                 'created_at' => optional($n->created_at)->toIso8601String(),
             ];
@@ -50,9 +53,10 @@ final class NotificationFeed
     public static function title(array $data): string
     {
         $by = trim((string) ($data['by']['name'] ?? '')) ?: 'Someone';
+        $count = is_numeric($data['count'] ?? null) ? (int) $data['count'] : 1;
 
         return match ($data['kind'] ?? null) {
-            'deck.mention' => "{$by} mentioned you",
+            'deck.mention' => $count > 1 ? "{$by} mentioned you {$count} times" : "{$by} mentioned you",
             'review.requested' => "{$by} asked you to review",
             'review.decided' => ($data['decision'] ?? null) === 'approved' ? "{$by} approved" : "{$by} asked for changes",
             'deck.shared' => "{$by} shared a deck with you",

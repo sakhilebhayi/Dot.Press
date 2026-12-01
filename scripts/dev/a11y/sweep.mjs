@@ -1,7 +1,7 @@
 // Rendered accessibility sweep (EA-6): axe-core (WCAG 2.0/2.1/2.2 A+AA) on every page at three widths, light and dark,
 // signed out and signed in with the local PressDemoSeeder account, plus horizontal-overflow and keyboard focus checks.
 //   node scripts/dev/a11y/sweep.mjs [BASE] [OUTDIR] [--ci]
-// --ci: no screenshots, exit 1 on any violation. CHROME_PATH picks the browser (default: macOS Chrome).
+// --ci: no screenshots, exit 1 on any violation or keyboard trap. CHROME_PATH picks the browser (default: macOS Chrome).
 // Run it only against a LOCAL server with the demo seed: it signs in with the seeded demo password.
 import puppeteer from 'puppeteer-core';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -58,6 +58,43 @@ async function focusProbe(page, path, label) {
   process.stdout.write(`focus ${label}: ${seen.length} stops, ${seen.filter((s) => s.outline.startsWith('none') && s.shadow === 'none').length} without a visible indicator\n`);
 }
 
+// keyboard trap check (WCAG 2.1.2, R3-01): walk 60 Tab stops and fail if focus sits on BODY or MAIN, or does not move, for
+// 5 or more presses in a row. One stop on BODY is normal: it is where focus leaves the page before wrapping to the top.
+const trapFailures = [];
+async function tabWalk(page, path, label, { presses = 60, limit = 5, skipLink = null } = {}) {
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await page.goto(BASE + path, { waitUntil: 'networkidle2' });
+  await new Promise((r) => setTimeout(r, 400));
+  if (skipLink) { // start the way a keyboard user does after "Skip to content"
+    await page.evaluate((sel) => document.querySelector(sel)?.focus(), skipLink);
+    await page.keyboard.press('Enter');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  let prev = null;
+  let run = 0;
+  let worst = 0;
+  const stops = [];
+  for (let i = 0; i < presses; i++) {
+    await page.keyboard.press('Tab');
+    const info = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el) return { key: 'none', tag: 'NONE', name: '' };
+      if (!el.dataset.tabProbe) el.dataset.tabProbe = String((window.__tabProbe = (window.__tabProbe || 0) + 1));
+      return { key: el.dataset.tabProbe, tag: el.tagName, name: (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40) };
+    });
+    const stuck = info.tag === 'BODY' || info.tag === 'MAIN' || info.tag === 'HTML' || info.tag === 'NONE' || info.key === prev;
+    run = stuck ? run + 1 : 0;
+    worst = Math.max(worst, run);
+    prev = info.key;
+    stops.push(`${info.tag}${info.name ? ` "${info.name}"` : ''}`);
+  }
+  const distinct = new Set(stops).size;
+  results.push({ label: `tabwalk ${label}`, tabwalk: { presses, worst, distinct, stops } });
+  process.stdout.write(`tabwalk ${label}: ${presses} presses, ${distinct} distinct stops, longest stuck run ${worst}${worst >= limit ? ' (KEYBOARD TRAP)' : ''}\n`);
+  if (worst >= limit) trapFailures.push(label);
+}
+
 const page = await browser.newPage();
 for (const [p, l] of [['/', 'landing'], ['/privacy-policy', 'privacy'], ['/terms-of-service', 'terms'], ['/cookies', 'cookies'], ['/login', 'login']]) await visit(page, p, l);
 
@@ -73,6 +110,8 @@ process.stdout.write(`signed in, first deck ${deckId}\n`);
 for (const [p, l] of [['/dashboard', 'library'], ['/user/profile', 'profile'], [`/decks/${deckId}`, 'editor'], [`/decks/${deckId}/present`, 'player'], [`/decks/${deckId}/presenter`, 'presenter']]) await visit(page, p, l);
 await focusProbe(page, '/dashboard', 'library');
 await focusProbe(page, `/decks/${deckId}`, 'editor');
+await tabWalk(page, `/decks/${deckId}`, 'editor');
+await tabWalk(page, `/decks/${deckId}`, 'editor-skip-link', { skipLink: 'a[href="#ed-stage"]' });
 
 writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1));
 const agg = {};
@@ -82,4 +121,6 @@ const scanned = results.filter((r) => r.violations).length;
 const bad = Object.keys(agg).length;
 process.stdout.write(`states scanned: ${scanned}\n`);
 await browser.close();
+if (trapFailures.length) process.stdout.write(`Keyboard trap: ${trapFailures.join(', ')}\n`);
+if (CI && trapFailures.length) process.exit(1);
 if (CI && (bad > 0 || scanned < 50)) { process.stdout.write(bad ? 'Accessibility violations found.\n' : 'Too few page states were scanned.\n'); process.exit(1); }

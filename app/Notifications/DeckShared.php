@@ -31,9 +31,9 @@ class DeckShared extends Notification implements ShouldQueue
     {
         return PressMail::optional(PressMail::message()
             ->subject(MailText::subject("{$this->sharer->name} shared \"{$this->deck->title}\" with you"))
-            ->greeting('Hello '.MailText::plain($notifiable->name, 80))
-            ->line(MailText::plain($this->sharer->name, 80).' added you to "'.MailText::plain($this->deck->title, 120).'" as '.MailText::plain($this->roleLabel(), 20).'.')
-            ->action('Open the deck', DeckLinks::editor($this->deck)));
+            ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
+            ->line(MailText::line(MailText::plain($this->sharer->name, 80).' added you to "'.MailText::plain($this->deck->title, 120).'" as '.MailText::plain($this->roleLabel(), 20).'.'))
+            ->action('Open the deck', DeckLinks::editor($this->deck)), $notifiable, 'shares');
     }
 
     /** @return array<string, mixed> */
