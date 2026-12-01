@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Deck;
 use App\Models\DeckComment;
 use App\Models\User;
+use App\Notifications\Channels\CoalescesInDatabase;
 use App\Services\Press\DeckLinks;
 use App\Services\Press\MailText;
 use App\Services\Press\PressMail;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Str;
 
-class DeckMention extends Notification implements ShouldQueue
+class DeckMention extends Notification implements CoalescesInDatabase, ShouldQueue
 {
     use Queueable;
     use SerializesModels;
@@ -57,6 +58,7 @@ class DeckMention extends Notification implements ShouldQueue
             'slide_id' => $this->comment->slide_id,
             'by' => ['id' => $this->author->id, 'name' => $this->author->name],
             'excerpt' => $this->excerpt(),
+            'count' => 1,
         ];
     }
 
@@ -65,5 +67,33 @@ class DeckMention extends Notification implements ShouldQueue
         $plain = preg_replace('/@\[([^\]]*)\]\(\d+\)/u', '@$1', $this->comment->body) ?? '';
 
         return Str::limit($plain, 200);
+    }
+
+    /**
+     * R3-08: mentions by the same author on the same deck within an hour are one row in the notification centre, which
+     * counts them and points at the latest comment. (Mail keeps its own cap, E-06.)
+     *
+     * @return array<string, int>
+     */
+    public function coalesceKey(object $notifiable): array
+    {
+        return ['deck_id' => (int) $this->deck->id, 'by->id' => (int) $this->author->id];
+    }
+
+    public function coalesceWindowSeconds(): int
+    {
+        return 3600;
+    }
+
+    /**
+     * @param  array<string, mixed>  $old
+     * @param  array<string, mixed>  $new
+     * @return array<string, mixed>
+     */
+    public function coalesce(array $old, array $new): array
+    {
+        $count = is_numeric($old['count'] ?? null) ? max(1, (int) $old['count']) : 1;
+
+        return [...$new, 'count' => $count + 1];
     }
 }

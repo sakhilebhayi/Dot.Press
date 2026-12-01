@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Notifications\Channels\CoalescingDatabaseChannel;
 use App\Support\Cache\LimiterFileStore;
 use App\Support\EssentialCron;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -18,6 +20,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // R3-08: repeated mentions fold into one notification-centre row (see CoalescingDatabaseChannel).
+        $this->app->bind(DatabaseChannel::class, CoalescingDatabaseChannel::class);
+
         // EA-5 P-02: the rate limiter's counters live in files (config/cache.php `limiter`), not in the SQLite file that
         // holds everything else. See LimiterFileStore.
         $this->app->booting(function (): void {
