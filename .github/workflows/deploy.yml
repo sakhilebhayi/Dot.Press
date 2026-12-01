@@ -574,6 +574,11 @@ jobs:
                 'bash -s' -- "$SITE_URL" "$KEY" $ASSETS < scripts/ops/site-check.sh
             RC=$?
             if [ "$RC" = 2 ]; then
+              # EA-8 R2-01: even when nobody can see the site through the challenge, the host can say whether the app is
+              # still in maintenance mode; a release that left it down is a failed release.
+              if ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" "test -f '$APP_PATH/storage/framework/down'"; then
+                echo "::error::The application is still in maintenance mode on the host (storage/framework/down exists)."; exit 1
+              fi
               echo "::warning::Both the runner and the host are served challenge pages, so the live site could not be checked automatically. Open $SITE_URL/up in a browser (expect 'Application up') and confirm $SITE_URL/login goes to the InfoDot sign-in."
               RC=0
             fi
