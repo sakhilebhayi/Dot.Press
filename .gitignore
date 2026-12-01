@@ -23,3 +23,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 tests/e2e/press/node_modules
+
+# EA-6: local accessibility sweep screenshots and results
+/storage/a11y/
