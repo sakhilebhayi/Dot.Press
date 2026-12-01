@@ -211,3 +211,37 @@ test('an empty list and a failed load both say so in words', async () => {
     assert.ok([...m.host.querySelectorAll('.pr-bell .dh-mark')].some((b) => b.textContent.includes('Try again')));
     m.unmount();
 });
+
+test('R3-05: the bell promises a region it controls, not a menu', async () => {
+    setPage();
+    page.props.notifications = { unread: 1 };
+    fakeHttp(rowsFixture());
+    const m = await mountComponent(PressHeader, {});
+    const btn = m.host.querySelector('.dh-bell--panel');
+    assert.equal(btn.hasAttribute('aria-haspopup'), false);
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+    const panel = m.host.querySelector(`#${btn.getAttribute('aria-controls')}`);
+    assert.ok(panel, 'aria-controls names the panel');
+    assert.equal(panel.getAttribute('role'), 'region');
+    assert.equal(panel.querySelector('[role="menu"], [role="menuitem"]'), null);
+    m.unmount();
+});
+
+test('R3-04: "Mark all read" hands focus to the panel heading as it goes, and says what happened', async () => {
+    setPage();
+    page.props.notifications = { unread: 1 };
+    fakeHttp(rowsFixture());
+    const m = await mountComponent(PressHeader, {});
+    await openPanel(m.host);
+    const mark = m.host.querySelector('.dh-panel__head .dh-mark');
+    mark.focus();
+    assert.equal(document.activeElement, mark);
+    mark.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    for (let i = 0; i < 6; i++) await tick();
+    assert.equal(m.host.querySelector('.dh-panel__head .dh-mark'), null, 'the button is gone once nothing is unread');
+    const heading = m.host.querySelector('.dh-panel__title');
+    assert.equal(document.activeElement, heading, 'focus is on the panel heading, not the page body');
+    assert.equal(heading.getAttribute('tabindex'), '-1');
+    assert.ok([...m.host.querySelectorAll('.pr-bell [role="status"]')].some((s) => s.textContent.includes('All notifications marked as read.')));
+    m.unmount();
+});
