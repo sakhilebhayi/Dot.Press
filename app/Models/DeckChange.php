@@ -16,11 +16,13 @@ class DeckChange extends Model
         return ['ops' => 'array', 'result' => 'array', 'created_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Deck, $this> */
     public function deck(): BelongsTo
     {
         return $this->belongsTo(Deck::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

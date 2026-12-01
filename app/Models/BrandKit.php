@@ -9,6 +9,12 @@ use App\Services\Press\ThemeTokens;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Attribute types after the casts below, for static analysis.
+ *
+ * @property array<mixed>|null $tokens
+ * @property bool $is_default
+ */
 class BrandKit extends Model
 {
     use HasTeamScope;
@@ -22,6 +28,7 @@ class BrandKit extends Model
         return ['tokens' => 'array', 'is_default' => 'boolean'];
     }
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);

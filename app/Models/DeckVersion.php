@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Attribute types after the casts below, for static analysis.
+ *
+ * @property string|null $snapshot JSON text; stored gzipped, unpacked by the accessor
+ */
 class DeckVersion extends Model
 {
     /** Marks a snapshot stored as base64 of gzip. A plain snapshot is JSON and always starts with a brace. */
@@ -55,11 +60,13 @@ class DeckVersion extends Model
         return $json === false ? null : $json;
     }
 
+    /** @return BelongsTo<Deck, $this> */
     public function deck(): BelongsTo
     {
         return $this->belongsTo(Deck::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

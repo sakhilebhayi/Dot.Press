@@ -14,6 +14,9 @@ class ScanDependencyAdvisories extends Command
     protected $description = 'Scan composer and npm dependencies for security advisories and propose a patch for operator approval';
 
     /**
+     * The proposed command is shown to an operator as text to run on a
+     * branch; nothing in the app executes it (see DependencyPatchController).
+     *
      * @var array<string, array{command: array<int, string>, proposedCommand: string}>
      */
     private const MANAGERS = [
@@ -58,7 +61,9 @@ class ScanDependencyAdvisories extends Command
                 'manager' => $manager,
                 'advisories' => $advisories,
                 'risk_summary' => $this->riskSummary($advisories),
-                'proposed_command' => $config['proposedCommand'],
+                'proposed_command' => $manager === 'composer'
+                    ? $this->composerCommand($advisories, $config['proposedCommand'])
+                    : $config['proposedCommand'],
             ]);
         }
 
@@ -139,6 +144,34 @@ class ScanDependencyAdvisories extends Command
         }
 
         return $advisories;
+    }
+
+    /**
+     * `composer update <advised packages> --with-dependencies`, so the update
+     * touches only what the advisories name, not the whole tree. Names that
+     * are not valid Composer package names are left out (the text is shown
+     * as a command to copy), and the generic command is the fallback when
+     * none is left or the list would not fit the column.
+     *
+     * @param  array<int, array{package: string}>  $advisories
+     */
+    protected function composerCommand(array $advisories, string $fallback): string
+    {
+        $packages = collect($advisories)
+            ->pluck('package')
+            ->filter(fn ($name) => is_string($name) && preg_match('#^[a-z0-9]([_.-]?[a-z0-9]+)*/[a-z0-9](([_.]|-{1,2})?[a-z0-9]+)*$#', $name) === 1)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($packages === []) {
+            return $fallback;
+        }
+
+        $command = 'composer update '.implode(' ', $packages).' --with-dependencies';
+
+        return strlen($command) <= 255 ? $command : $fallback;
     }
 
     /**

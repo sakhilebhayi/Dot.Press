@@ -1,0 +1,799 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$infodot_team_uuid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Ecosystem/SyncTeamsFromInfoDot.php
+
+		-
+			message: '#^Method App\\Actions\\Jetstream\\CreateTeam\:\:create\(\) should return App\\Models\\Team but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Actions/Jetstream/CreateTeam.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:each\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: mixed, Closure\(App\\Models\\Team\)\: void given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Actions/Jetstream/DeleteUser.php
+
+		-
+			message: '#^Parameter \#1 \$invitation of class Laravel\\Jetstream\\Mail\\TeamInvitation constructor expects Laravel\\Jetstream\\TeamInvitation, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Actions/Jetstream/InviteTeamMember.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Jetstream/RemoveTeamMember.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:hasUser\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:users\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Comparison operation "\>\=" between \*NEVER\* and 5 results in an error\.$#'
+			identifier: greaterOrEqual.invalid
+			count: 1
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 2
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Http\\Response and Symfony\\Component\\HttpFoundation\\StreamedResponse will always evaluate to false\.$#'
+			identifier: instanceof.alwaysFalse
+			count: 1
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Ternary operator condition is always false\.$#'
+			identifier: ternary.alwaysFalse
+			count: 3
+			path: app/Console/Commands/PressBench.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/AssetController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\BrandKitController\:\:resolveTeam\(\) should return App\\Models\\Team but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/BrandKitController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/DeckController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Services\\\\Press\\\\DeckAccess'' and ''can'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Api/DeckController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Services\\\\Press\\\\TemplateLibrary'' and ''build'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Http/Controllers/Api/DeckController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Http/Controllers/Api/DeckController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/DeckDocumentController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\DeckChange\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/DeckDocumentController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\LayoutController\:\:resolveTeam\(\) should return App\\Models\\Team but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/LayoutController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Api/PresenceController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\DeckPresence\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Controllers/Api/PresenceController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\PresentSessionController\:\:expiresAt\(\) should return Illuminate\\Support\\Carbon but returns Carbon\\Carbon\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/PresentSessionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Api/ProjectController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Api\\ThemeController\:\:resolveTeam\(\) should return App\\Models\\Team but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Http/Controllers/Api/ThemeController.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Http/Controllers/Auth/EcosystemAuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DeckPageController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/DeckPageController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\SharedDeckController\:\:assetMap\(\) never returns array\<string, array\<string, mixed\>\> so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: app/Http/Controllers/SharedDeckController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$infodot_team_uuid\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Middleware/EnsureCompanyEntitled.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/EnsureCompanyEntitled.php
+
+		-
+			message: '#^Offset ''available'' on array\{entitled\: bool, status\: string, available\: bool, message\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Middleware/EnsureCompanyEntitled.php
+
+		-
+			message: '#^Offset ''message'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Middleware/EnsureCompanyEntitled.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\Team\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/Team.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$appends is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$appends\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property App\\Models\\User\:\:\$hidden is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$hidden\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/Models/User.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$infodot_team_uuid\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/InfoDot/DotSwitcherProps.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/InfoDot/DotSwitcherProps.php
+
+		-
+			message: '#^Offset ''format'' on array\{\}\|string in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''from'' on array\{\}\|string on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''h'' on array\{\}\|string in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''label'' on array\{\}\|string on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''reviewer'' on array\{\}\|string on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''to'' on array\{\}\|string on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''w'' on array\{\}\|string in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/Press/ActivitySummary.php
+
+		-
+			message: '#^Offset ''seekable'' on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Assets/AssetStreamer.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Services/Press/Assets/ImageProcessor.php
+
+		-
+			message: '#^Offset 2 on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Assets/ImageProcessor.php
+
+		-
+			message: '#^Variable \$gif might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: app/Services/Press/Assets/ImageProcessor.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between float and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Assets/SvgSanitizer.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<int\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Bench/DeckGenerator.php
+
+		-
+			message: '#^Method App\\Services\\Press\\Comments\:\:threads\(\) should return Illuminate\\Support\\Collection\<int, array\<string, mixed\>\> but returns Illuminate\\Support\\Collection\<int, non\-empty\-array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Press/Comments.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<int\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Comments.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Press/Comments.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between 1 and 1 will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Data/Delimited.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>permissions" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Press/DeckAccess.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Services\\\\Press\\\\Reviews'' and ''effectiveStatus'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/DeckDocument.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/DeckPreview.php
+
+		-
+			message: '#^Comparison operation "\>" between int\<1, 65535\> and 65535 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: app/Services/Press/DocumentSanitizer.php
+
+		-
+			message: '#^Parameter &\$budget by\-ref type of method App\\Services\\Press\\DocumentSanitizer\:\:spend\(\) expects array\{nodes\: int, chars\: int\}, non\-empty\-array\<string, int\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: app/Services/Press/DocumentSanitizer.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: app/Services/Press/DocumentSanitizer.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between non\-empty\-string and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Press/DocumentSanitizer.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: app/Services/Press/DocumentSanitizer.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/Export/ExportPreflight.php
+
+		-
+			message: '#^Offset ''deck'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/ExportPreflight.php
+
+		-
+			message: '#^Offset ''slides'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/ExportPreflight.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Export/ExportPreflight.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/ExportService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>team_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Press/Export/ExportService.php
+
+		-
+			message: '#^Comparison operation "\<\=" between \*NEVER\* and 129791 results in an error\.$#'
+			identifier: smallerOrEqual.invalid
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCanvas.php
+
+		-
+			message: '#^Comparison operation "\<\=" between \*NEVER\* and 65519 results in an error\.$#'
+			identifier: smallerOrEqual.invalid
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCanvas.php
+
+		-
+			message: '#^Comparison operation "\>\=" between int\<127, 159\>\|int\<161, 767\>\|int\<880, 8200\>\|int\<8202, 8229\>\|int\<8231, 8238\>\|int\<8240, 11903\> and 126976 is always false\.$#'
+			identifier: greaterOrEqual.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCanvas.php
+
+		-
+			message: '#^Comparison operation "\>\=" between int\<127, 159\>\|int\<161, 767\>\|int\<880, 8200\>\|int\<8202, 8229\>\|int\<8231, 8238\>\|int\<8240, 11903\> and 65280 is always false\.$#'
+			identifier: greaterOrEqual.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCanvas.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 2
+			path: app/Services/Press/Export/Pdf/ChartCanvas.php
+
+		-
+			message: '#^Offset ''r'' on array\{text\: string, cat\: float, end\: float\|null, up\: true, line\: true, fill\: string, si\: \(int\|string\), r\: float, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Press/Export/Pdf/ChartCartesian.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCartesian.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed~''bar'' and ''bar'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Pdf/ChartCartesian.php
+
+		-
+			message: '#^Ternary operator condition is always false\.$#'
+			identifier: ternary.alwaysFalse
+			count: 4
+			path: app/Services/Press/Export/Pdf/ChartCartesian.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/Export/Pdf/PdfExporter.php
+
+		-
+			message: '#^Offset ''deck'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/Pdf/PdfExporter.php
+
+		-
+			message: '#^Offset ''slides'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/Pdf/PdfExporter.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Pdf/ShapeSvg.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxChart.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<float\|null\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxChart.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxChart.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxChart.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
+			identifier: identical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxChart.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxExporter.php
+
+		-
+			message: '#^Offset ''deck'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxExporter.php
+
+		-
+			message: '#^Offset ''slides'' on array\{deck\: array\<string, mixed\>, slides\: list\<array\<string, mixed\>\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Export/Pptx/PptxExporter.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Export/Support/ChartData.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and false will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Press/Export/Support/Memory.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between float and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Import/ChartImporter.php
+
+		-
+			message: '#^Comparison operation "\>" between 0 and 1 is always false\.$#'
+			identifier: greater.alwaysFalse
+			count: 1
+			path: app/Services/Press/Import/FreeformRasterizer.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Press/Import/ImportedDeckBuilder.php
+
+		-
+			message: '#^Parameter &\$report by\-ref type of method App\\Services\\Press\\Import\\ImportedDeckBuilder\:\:sanitize\(\) expects list\<array\{slide\: int\|null, element\: string\|null, kind\: string, message\: string\}\>, non\-empty\-list\<array\{slide\: int\|null, element\: mixed, kind\: string, message\: string\}\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: app/Services/Press/Import/ImportedDeckBuilder.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 2
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Offset ''mime'' on array\{0\: int\<0, max\>, 1\: int\<0, max\>, 2\: int, 3\: string, mime\: string, channels\?\: int, bits\?\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>textContent" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Variable \$layoutPart on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Variable \$masterPart on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: app/Services/Press/Import/PptxImporter.php
+
+		-
+			message: '#^Comparison operation "\<" between \-1 and 0 is always true\.$#'
+			identifier: smaller.alwaysTrue
+			count: 1
+			path: app/Services/Press/Import/TextImporter.php
+
+		-
+			message: '#^Parameter &\$out by\-ref type of method App\\Services\\Press\\Intel\\DocText\:\:walk\(\) expects list\<array\{text\: string, list\: ''bullet''\|''ordered''\|null, depth\: int\}\>, non\-empty\-list\<array\{text\: string, list\: string\|null, depth\: int\}\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: app/Services/Press/Intel/DocText.php
+
+		-
+			message: '#^Offset 0 on array\{string, int\<\-1, max\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/Numbers.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Intel/Ops.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Intel/Ops.php
+
+		-
+			message: '#^Offset ''num'' on array\{0\: non\-falsy\-string, mark\: string, 1\: string, num\: string, 2\: string, body\: non\-empty\-string, 3\: non\-empty\-string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/OutlineGenerator.php
+
+		-
+			message: '#^Offset int\<1, max\> on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/OutlineGenerator.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{type\: mixed, line\: mixed, units\: non\-empty\-list\<int\<0, max\>\>, numbered\: mixed\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/Services/Press/Intel/OutlineGenerator.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between '''' and '''' will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: app/Services/Press/Intel/OutlineGenerator.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Intel/Rules/AccessibilityRules.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-list\<array\{mixed, mixed\}\> and array\{\} will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/Press/Intel/Rules/ConsistencyRules.php
+
+		-
+			message: '#^Method App\\Services\\Press\\Intel\\Rules\\ReadabilityRules\:\:backgrounds\(\) should return list\<array\{0\: float, 1\: float, 2\: float, 3\?\: float\}\>\|null but returns non\-empty\-list\<array\{int, int, int, float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Press/Intel/Rules/ReadabilityRules.php
+
+		-
+			message: '#^Offset 3 on array\{int, int, int, float\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Press/Intel/Rules/ReadabilityRules.php
+
+		-
+			message: '#^Parameter \#2 \$base of static method App\\Services\\Press\\Intel\\Colour\:\:over\(\) expects array\{0\: int, 1\: int, 2\: int, 3\?\: float\}, array\{0\: float, 1\: float, 2\: float, 3\?\: float\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Services/Press/Intel/Rules/ReadabilityRules.php
+
+		-
+			message: '#^Offset ''cur'' on array\{0\: non\-falsy\-string, label\: non\-falsy\-string, 1\: non\-falsy\-string, cur\: string, 2\: string, num\: non\-empty\-string, 3\: non\-empty\-string, suf\?\: non\-empty\-string, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: app/Services/Press/Intel/SeriesExtractor.php
+
+		-
+			message: '#^Offset ''cur'' on array\{0\: string, l\: non\-falsy\-string, 1\: non\-falsy\-string, cur\: string, 2\: string, n\: non\-empty\-string, 3\: non\-empty\-string, s\?\: non\-empty\-string, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/SeriesExtractor.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/SeriesExtractor.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Services/Press/Intel/Suggestions.php
+
+		-
+			message: '#^Offset ''kind'' on array\{kind\: string, slide\?\: string\|null, element\?\: string\|null, text\?\: string\|null, tone\?\: string\|null, framework\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/Intel/Suggestions.php
+
+		-
+			message: '#^Method App\\Services\\Press\\Intel\\Text\:\:shingles\(\) should return array\<string, true\> but returns array\<int, true\>\.$#'
+			identifier: return.type
+			count: 2
+			path: app/Services/Press/Intel/Text.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 2
+			path: app/Services/Press/Intel/TextDiff.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Services\\\\Press\\\\Reviews'' and ''refreshStatus'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: app/Services/Press/OpApplier.php
+
+		-
+			message: '#^Method App\\Services\\Press\\PresentPayload\:\:assetMapForIds\(\) should return array\<string, array\{url\: string, thumb\: string, w\: int\|null, h\: int\|null, mime\: string\|null, name\: string\|null\}\> but returns array\<int, array\{url\: string, thumb\: string, w\: int\<1, max\>\|null, h\: int\<1, max\>\|null, mime\: string\|null, name\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Services/Press/PresentPayload.php
+
+		-
+			message: '#^Offset ''seekable'' on array\{timed_out\: bool, blocked\: bool, eof\: bool, unread_bytes\: int, stream_type\: string, wrapper_type\: string, wrapper_data\: mixed, mode\: string, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Press/RangeStream.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Services/Press/Templates/Compose.php
+
+		-
+			message: '#^Property App\\Services\\Press\\Templates\\Compose\:\:\$decor is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Services/Press/Templates/Compose.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Press/VersionService.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Press/VersionService.php

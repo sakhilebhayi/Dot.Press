@@ -54,6 +54,7 @@ class Element extends Model
         ];
     }
 
+    /** @return BelongsTo<Slide, $this> */
     public function slide(): BelongsTo
     {
         return $this->belongsTo(Slide::class);

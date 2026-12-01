@@ -3,21 +3,29 @@ name: CI
 # Runs on every pull request and push to main, and is called by deploy.yml
 # before anything is shipped. One required check, "Quality gate", sums it up.
 #
-# What gates and what only informs:
-#   gates:   the PHP test suite, Pint (code style), the frontend build and a
-#            check that the build's manifest contains every entry the views ask
-#            for (the missing-manifest 500 that broke the Dot.Projects login pages on 2026-10-17),
-#            and the dependency audit (composer audit, npm audit --audit-level=high).
-#            (`composer audit --locked`: the job installs nothing, and a bare
-#            `composer audit` fails with "No installed packages found".)
-#            Both audits are clean since the Tailwind 3 to 4 migration, so they
-#            block now: a new advisory turns the run red (and so blocks a
-#            deploy) until the dependency is updated.
-#   informs: PHPStan only. Making it blocking while it is red would turn every
-#            run red until it is cleared (Dot.Agents sat red for a month that
-#            way), so it warns instead. PHPStan (larastan, level 5) reports its
-#            findings as annotations and in the job summary; promote it into the
-#            gate once it is at zero.
+# Everything gates (EA-3):
+#   - the PHP test suite and Pint (code style);
+#   - PHPStan (larastan, level 5) against phpstan-baseline.neon: the errors
+#     that existed when it was made blocking are listed there, so a NEW error
+#     turns the run red while the old ones are burned down. Fixed entries must
+#     leave the baseline (reportUnmatchedIgnoredErrors), so it only shrinks;
+#   - the JS unit tests (npm run test:press, node --test, about 10 s);
+#   - the frontend build and a check that the build's manifest contains every
+#     entry the views ask for (the missing-manifest 500 that broke the
+#     Dot.Projects login pages on 2026-10-17);
+#   - the dependency audit (composer audit --locked, npm audit
+#     --audit-level=high). (`composer audit --locked`: the job installs
+#     nothing, and a bare `composer audit` fails with "No installed packages
+#     found".) A new advisory turns the run red, and so blocks a deploy,
+#     until the dependency is updated (on a branch, through this workflow:
+#     the app never updates dependencies on the host).
+#
+# Not here, on purpose: the browser e2e suites in tests/e2e (see the EA-3
+# notes in the PR). They drive a desktop Chrome against a seeded demo server,
+# kill and restart that server, and were written as local acceptance runs.
+#
+# Third-party actions are pinned by tag, not commit SHA, until the SHAs are
+# checked against the upstream tags (EA-3, C-06): see the PR notes.
 on:
   push:
     branches: [main]
@@ -34,9 +42,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -54,20 +62,22 @@ jobs:
       - name: Code style (Pint)
         run: vendor/bin/pint --test
 
+      # paratest (EA-3): the suite is about 5 minutes serial, under 2 in
+      # parallel. Every process gets its own in-memory SQLite database.
       - name: Tests
-        run: php artisan test --compact
+        run: php artisan test --compact --parallel
 
   assets:
     name: Frontend build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # resources/js/app.js imports from vendor/ (tightenco/ziggy), so the
       # JS build cannot run without Composer's packages (found by CI on the
       # first run: UNRESOLVED_IMPORT '../../vendor/tightenco/ziggy').
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -76,15 +86,21 @@ jobs:
       - name: Install PHP packages the JS imports from vendor/
         run: composer install --no-dev --no-scripts --no-interaction --prefer-dist --no-progress
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
 
-      - name: Install and build
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
+      - name: Install JS dependencies
+        run: npm ci --no-audit --no-fund
+
+      # 1,288 unit tests for the editor model, renderer, charts and dot-ui
+      # (node --test, about 10 s). Gating since EA-3.
+      - name: JS unit tests
+        run: npm run test:press
+
+      - name: Build
+        run: npm run build
 
       # Every @vite([...]) entry in the views must exist in the manifest, or
       # the page that uses it answers 500 (ViteException). The deploy ships
@@ -127,14 +143,13 @@ jobs:
           PY
 
   static-analysis:
-    name: PHPStan (informational)
+    name: PHPStan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -149,34 +164,26 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      # Findings are shown as annotations on the changed lines and counted in
-      # the run summary. Not in the gate yet: the baseline is not at zero.
+      # Blocking since EA-3. phpstan.neon.dist includes phpstan-baseline.neon,
+      # so only errors that are not in the baseline fail the run; they show as
+      # annotations on the changed lines.
       - name: PHPStan
-        run: |
-          set +e
-          vendor/bin/phpstan analyse --memory-limit=1G --no-progress --error-format=github | tee phpstan.out
-          status=${PIPESTATUS[0]}
-          count=$(grep -c '^::error' phpstan.out)
-          echo "PHPStan: $count finding(s), exit $status" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$status" -ne 0 ]; then
-            echo "::warning::PHPStan reports $count finding(s) (not blocking; see annotations)"
-          fi
-          exit 0
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress --error-format=github
 
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
       - name: Composer audit
         run: composer audit --locked --no-interaction
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: npm audit
@@ -185,12 +192,13 @@ jobs:
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets, audit]
+    needs: [tests, assets, static-analysis, audit]
     if: always()
     steps:
-      - name: Require tests, assets and the dependency audit to have passed
+      - name: Require tests, assets, PHPStan and the dependency audit to have passed
         run: |
-          echo "tests:  ${{ needs.tests.result }}"
-          echo "assets: ${{ needs.assets.result }}"
-          echo "audit:  ${{ needs.audit.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ]
+          echo "tests:           ${{ needs.tests.result }}"
+          echo "assets:          ${{ needs.assets.result }}"
+          echo "static-analysis: ${{ needs.static-analysis.result }}"
+          echo "audit:           ${{ needs.audit.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.static-analysis.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ]

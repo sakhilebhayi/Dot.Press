@@ -71,7 +71,7 @@ JSON;
         $this->assertSame(2, DependencyPatchProposal::count());
         $composerProposal = DependencyPatchProposal::where('manager', 'composer')->first();
         $this->assertSame('pending_approval', $composerProposal->status);
-        $this->assertSame('composer update --with-dependencies', $composerProposal->proposed_command);
+        $this->assertSame('composer update league/commonmark --with-dependencies', $composerProposal->proposed_command);
         $this->assertStringContainsString('1 moderate', $composerProposal->risk_summary);
         $this->assertSame('league/commonmark', $composerProposal->advisories[0]['package']);
 
@@ -79,6 +79,37 @@ JSON;
         $this->assertSame('npm audit fix', $npmProposal->proposed_command);
         $this->assertStringContainsString('1 high', $npmProposal->risk_summary);
         $this->assertSame('ws', $npmProposal->advisories[0]['package']);
+    }
+
+    public function test_composer_command_names_only_valid_package_names(): void
+    {
+        $json = json_encode(['advisories' => [
+            'b/two' => [['packageName' => 'b/two', 'severity' => 'high', 'title' => 't', 'cve' => 'c']],
+            'a/one' => [['packageName' => 'a/one', 'severity' => 'low', 'title' => 't', 'cve' => 'c']],
+            'x' => [['packageName' => 'evil; rm -rf /', 'severity' => 'low', 'title' => 't', 'cve' => 'c']],
+        ]]);
+
+        $command = new class($json) extends ScanDependencyAdvisories
+        {
+            public function __construct(private string $fixture)
+            {
+                parent::__construct();
+            }
+
+            protected function runAudit(array $command): string
+            {
+                return str_contains($command[0], 'composer')
+                    ? $this->fixture
+                    : ScanDependencyAdvisoriesTest::NPM_AUDIT_EMPTY;
+            }
+        };
+
+        $command->handle();
+
+        $this->assertSame(
+            'composer update a/one b/two --with-dependencies',
+            DependencyPatchProposal::where('manager', 'composer')->value('proposed_command'),
+        );
     }
 
     public function test_creates_no_proposal_when_no_advisories_found(): void

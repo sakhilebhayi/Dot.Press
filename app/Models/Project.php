@@ -30,21 +30,25 @@ class Project extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
     }
 
+    /** @return HasMany<Deck, $this> */
     public function decks(): HasMany
     {
         return $this->hasMany(Deck::class);
     }
 
+    /** @return HasMany<Asset, $this> */
     public function assets(): HasMany
     {
         return $this->hasMany(Asset::class);
