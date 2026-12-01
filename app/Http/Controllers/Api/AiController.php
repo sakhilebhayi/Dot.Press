@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiUsageLog;
 use App\Models\Deck;
 use App\Models\Slide;
+use App\Services\Ai\AiQuota;
 use App\Services\Ai\ContentGenerator;
 use App\Services\Ai\SafetyGuard;
 use App\Services\Press\DeckDocument;
@@ -19,15 +19,28 @@ use Throwable;
 
 class AiController extends Controller
 {
+    /** Request attribute holding this call's AiQuotaReservation. */
+    private const RESERVATION = 'press.ai_quota_reservation';
+
     public function __construct(private readonly OpApplier $applier) {}
 
     public function generateSlide(Request $request, Deck $deck, ContentGenerator $generator, SafetyGuard $safetyGuard)
+    {
+        try {
+            return $this->runGenerateSlide($request, $deck, $generator, $safetyGuard);
+        } finally {
+            // Quota units reserved up front but not used (a blocked prompt, a validation error, fewer slides).
+            AiQuota::release($request->attributes->get(self::RESERVATION));
+        }
+    }
+
+    private function runGenerateSlide(Request $request, Deck $deck, ContentGenerator $generator, SafetyGuard $safetyGuard)
     {
         $deck->loadMissing('project');
         // Both actions add slides to the deck, so they need the right to create there.
         $this->authorize('create', [Slide::class, $deck]);
 
-        if (($quotaResponse = $this->ensureQuota($request)) !== null) {
+        if (($quotaResponse = $this->ensureQuota($request, 1, 'generate_slide', $deck->id)) !== null) {
             return $quotaResponse;
         }
 
@@ -114,6 +127,16 @@ class AiController extends Controller
      */
     public function generateDeck(Request $request, Deck $deck, ContentGenerator $generator, SafetyGuard $safetyGuard)
     {
+        try {
+            return $this->runGenerateDeck($request, $deck, $generator, $safetyGuard);
+        } finally {
+            // Quota units reserved up front but not used (a blocked prompt, a validation error, fewer slides).
+            AiQuota::release($request->attributes->get(self::RESERVATION));
+        }
+    }
+
+    private function runGenerateDeck(Request $request, Deck $deck, ContentGenerator $generator, SafetyGuard $safetyGuard)
+    {
         $deck->loadMissing('project');
         // Both actions add slides to the deck, so they need the right to create there.
         $this->authorize('create', [Slide::class, $deck]);
@@ -129,7 +152,7 @@ class AiController extends Controller
 
         // Full-deck generation is charged one quota unit per slide (see
         // config/ai.php), so the quota check needs the deck size up front.
-        if (($quotaResponse = $this->ensureQuota($request, $slideCount)) !== null) {
+        if (($quotaResponse = $this->ensureQuota($request, $slideCount, 'generate_deck', $deck->id)) !== null) {
             return $quotaResponse;
         }
 
@@ -216,11 +239,21 @@ class AiController extends Controller
      */
     public function rewriteText(Request $request, Slide $slide, ContentGenerator $generator, SafetyGuard $safetyGuard)
     {
+        try {
+            return $this->runRewriteText($request, $slide, $generator, $safetyGuard);
+        } finally {
+            // Quota units reserved up front but not used (a blocked prompt, a validation error, fewer slides).
+            AiQuota::release($request->attributes->get(self::RESERVATION));
+        }
+    }
+
+    private function runRewriteText(Request $request, Slide $slide, ContentGenerator $generator, SafetyGuard $safetyGuard)
+    {
         $slide->loadMissing('deck.project');
         // Writes nothing itself, but it is an editing tool that spends the AI quota.
         $this->authorize('update', $slide);
 
-        if (($quotaResponse = $this->ensureQuota($request)) !== null) {
+        if (($quotaResponse = $this->ensureQuota($request, 1, 'rewrite_text', $slide->deck_id)) !== null) {
             return $quotaResponse;
         }
 
@@ -367,7 +400,7 @@ class AiController extends Controller
 
     private function logUsage(Request $request, array $payload): void
     {
-        AiUsageLog::create([
+        AiQuota::record($request->attributes->get(self::RESERVATION), [
             'user_id' => $request->user()->id,
             'provider' => config('ai.provider', 'mock'),
             'model' => config('ai.anthropic.model'),
@@ -377,31 +410,33 @@ class AiController extends Controller
 
     private function usedToday(Request $request): int
     {
-        return AiUsageLog::query()
-            ->where('user_id', $request->user()->id)
-            ->whereDate('created_at', now()->toDateString())
-            ->count();
+        return AiQuota::usedToday((int) $request->user()->id);
     }
 
     private function dailyQuota(): int
     {
-        return (int) config('ai.limits.daily_quota', 100);
+        return AiQuota::dailyQuota();
     }
 
     private function remainingQuota(Request $request): int
     {
-        return max(0, $this->dailyQuota() - $this->usedToday($request));
+        return AiQuota::remaining((int) $request->user()->id);
     }
 
     /**
      * $cost lets a single call reserve more than one quota unit up front --
      * generateDeck() charges one unit per slide it's about to generate,
      * rather than only failing partway through after some slides already
-     * consumed quota.
+     * consumed quota. The units are reserved atomically (AiQuota), so two
+     * concurrent calls cannot both spend the last ones; the public action
+     * gives back whatever it did not use.
      */
-    private function ensureQuota(Request $request, int $cost = 1)
+    private function ensureQuota(Request $request, int $cost, string $action, ?int $deckId)
     {
-        if ($this->remainingQuota($request) >= $cost) {
+        $reservation = AiQuota::reserve($request->user(), $cost, $action, ['deck_id' => $deckId]);
+        if ($reservation !== null) {
+            $request->attributes->set(self::RESERVATION, $reservation);
+
             return null;
         }
 

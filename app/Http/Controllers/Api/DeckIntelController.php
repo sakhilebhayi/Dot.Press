@@ -109,6 +109,8 @@ class DeckIntelController extends Controller
         $allowModel = $wantsModel;
         $quotaNote = null;
 
+        $reservation = null;
+
         if ($wantsModel) {
             $reason = $gate->unsafe($validated['text'] ?? '');
             if ($reason !== null) {
@@ -116,20 +118,25 @@ class DeckIntelController extends Controller
 
                 return response()->json(['message' => $reason], 422);
             }
-            if (! $gate->affords($user, $cost)) {
+            $reservation = $gate->reserve($user, $cost, 'press_suggest', $deck->id);
+            if ($reservation === null) {
                 $allowModel = false;
                 $quotaNote = 'The daily AI quota is used up, so local rules answered.';
             }
         }
 
         try {
-            $result = $suggestions->suggest(DeckDocument::toArray($deck), $validated, $allowModel);
-        } catch (InvalidArgumentException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
-        }
+            try {
+                $result = $suggestions->suggest(DeckDocument::toArray($deck), $validated, $allowModel);
+            } catch (InvalidArgumentException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
 
-        if ($result['model_called']) {
-            $gate->record($user, $deck->id, 'press_suggest', $validated['kind'].': '.($validated['text'] ?? ''), ! $result['degraded'], $result['usage'], $result['degraded_reason'], 0, $cost, ['kind' => $validated['kind'], 'mode' => $result['mode']]);
+            if ($result['model_called']) {
+                $gate->record($user, $deck->id, 'press_suggest', $validated['kind'].': '.($validated['text'] ?? ''), ! $result['degraded'], $result['usage'], $result['degraded_reason'], 0, $cost, ['kind' => $validated['kind'], 'mode' => $result['mode']], $reservation);
+            }
+        } finally {
+            $gate->release($reservation);
         }
         if ($quotaNote !== null) {
             $result['degraded'] = true;

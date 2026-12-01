@@ -35,6 +35,8 @@ class AiOutlineController extends Controller
         $allowModel = $generator->modelAvailable();
         $quotaNote = null;
 
+        $reservation = null;
+
         if ($allowModel) {
             $reason = $gate->unsafe($validated['brief'], $validated['source'] ?? '');
             if ($reason !== null) {
@@ -42,17 +44,22 @@ class AiOutlineController extends Controller
 
                 return response()->json(['message' => $reason], 422);
             }
-            if (! $gate->affords($user, $cost)) {
+            $reservation = $gate->reserve($user, $cost, 'press_outline');
+            if ($reservation === null) {
                 $allowModel = false;
                 $quotaNote = 'The daily AI quota is used up, so local rules built this outline.';
             }
         }
 
-        $result = $outline->generate($validated, $allowModel);
+        try {
+            $result = $outline->generate($validated, $allowModel);
 
-        if ($result['model_called']) {
-            $ok = ! $result['degraded'];
-            $gate->record($user, null, 'press_outline', $validated['brief'], $ok, $result['usage'], $result['degraded_reason'], 0, $cost, ['mode' => $result['mode'], 'slides' => $result['length_delivered']]);
+            if ($result['model_called']) {
+                $ok = ! $result['degraded'];
+                $gate->record($user, null, 'press_outline', $validated['brief'], $ok, $result['usage'], $result['degraded_reason'], 0, $cost, ['mode' => $result['mode'], 'slides' => $result['length_delivered']], $reservation);
+            }
+        } finally {
+            $gate->release($reservation);
         }
         if ($quotaNote !== null) {
             $result['degraded'] = true;
