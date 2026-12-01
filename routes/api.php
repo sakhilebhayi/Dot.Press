@@ -24,8 +24,18 @@ use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\SlideController;
 use App\Http\Controllers\Api\TemplateController;
 use App\Http\Controllers\Api\ThemeController;
+use App\Http\Controllers\Ecosystem\MembershipWebhookController;
+use App\Http\Middleware\EnsureCompanyEntitled;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+
+// EA-1 S-02: InfoDot's signed membership changes (removed, role changed, company deleted). Server to server: no session,
+// no CSRF, no sign-in; the HMAC signature is the authentication (see MembershipWebhookController).
+Route::post('ecosystem/membership', MembershipWebhookController::class)
+    ->withoutMiddleware([EnsureFrontendRequestsAreStateful::class, EnsureCompanyEntitled::class])
+    ->middleware('throttle:120,1,infodot-membership')
+    ->name('ecosystem.membership');
 
 Route::get('/user', function (Request $request) {
     return $request->user();
