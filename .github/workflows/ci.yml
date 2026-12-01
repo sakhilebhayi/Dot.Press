@@ -221,7 +221,7 @@ jobs:
           touch database/database.sqlite
           php artisan migrate:fresh --seed --seeder=PressDemoSeeder --force
           php artisan serve --port=8793 > storage/logs/serve.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8793/up && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8793/up && break; sleep 1; done
       - name: Sweep
         env:
           CHROME_PATH: /usr/bin/google-chrome
