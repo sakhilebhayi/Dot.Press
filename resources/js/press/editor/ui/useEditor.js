@@ -184,6 +184,8 @@ export function useEditor(props) {
     autoOpened = false;
     dismissed = false;
   }
+  // R3-09: `?comment=` (a mention link) opens the comments panel on that thread.
+  if (Number.isInteger(props.startComment) && props.startComment > 0) openPanel('comments', { focus: props.startComment });
   function closePanel() {
     if (ui.inspector.open && selected.value.length) dismissed = true;
     ui.inspector.open = false;

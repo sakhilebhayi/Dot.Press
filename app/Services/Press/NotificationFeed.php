@@ -29,6 +29,8 @@ final class NotificationFeed
             $data = $n->data;
             $deck = $decks->get((int) ($data['deck_id'] ?? 0));
             $slideId = isset($data['slide_id']) && is_numeric($data['slide_id']) ? (int) $data['slide_id'] : null;
+            $threadId = $data['thread_id'] ?? $data['comment_id'] ?? null;
+            $threadId = is_numeric($threadId) ? (int) $threadId : null;
 
             return [
                 'id' => $n->id,
@@ -40,7 +42,7 @@ final class NotificationFeed
                     'id' => (int) ($data['deck_id'] ?? 0) ?: null,
                     'title' => $deck !== null ? (string) $deck->title : (string) ($data['deck_title'] ?? ''),
                 ],
-                'url' => $deck instanceof Deck ? DeckLinks::editorPath($deck, $slideId) : null,
+                'url' => $deck instanceof Deck ? DeckLinks::editorPath($deck, $slideId, $threadId) : null,
                 'read' => $n->read_at !== null,
                 'created_at' => optional($n->created_at)->toIso8601String(),
             ];

@@ -26,7 +26,7 @@ class NotificationCentreTest extends AccessTestCase
         $mention = $rows['deck.mention'];
         $this->assertSame('Edie Editor mentioned you', $mention['title']);
         $this->assertSame('Quarterly deck', $mention['deck']['title']);
-        $this->assertSame('/decks/'.$this->deck->id.'?slide='.$this->slide->id, $mention['url']);
+        $this->assertSame('/decks/'.$this->deck->id.'?slide='.$this->slide->id.'&comment='.$comment->id, $mention['url']); // R3-09: and the thread
         $this->assertFalse($mention['read']);
         $this->assertNotNull($mention['created_at']);
         $this->assertSame('Edie Editor asked you to review', $rows['review.requested']['title']);

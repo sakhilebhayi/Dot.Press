@@ -44,7 +44,7 @@ class DeckMention extends Notification implements CoalescesInDatabase, ShouldQue
             ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
             ->line(MailText::line(MailText::plain($this->author->name, 80).' mentioned you in a comment on "'.MailText::plain($this->deck->title, 120).'".'))
             ->line(MailText::line('"'.MailText::plain($this->excerpt()).'"'))
-            ->action('Open the deck', DeckLinks::editor($this->deck, $this->comment->slide_id)));
+            ->action('Open the comment', DeckLinks::editor($this->deck, $this->comment->slide_id, $this->threadId())));
     }
 
     /** @return array<string, mixed> */
@@ -55,6 +55,7 @@ class DeckMention extends Notification implements CoalescesInDatabase, ShouldQue
             'deck_id' => $this->deck->id,
             'deck_title' => $this->deck->title,
             'comment_id' => $this->comment->id,
+            'thread_id' => $this->threadId(),
             'slide_id' => $this->comment->slide_id,
             'by' => ['id' => $this->author->id, 'name' => $this->author->name],
             'excerpt' => $this->excerpt(),
@@ -95,5 +96,11 @@ class DeckMention extends Notification implements CoalescesInDatabase, ShouldQue
         $count = is_numeric($old['count'] ?? null) ? max(1, (int) $old['count']) : 1;
 
         return [...$new, 'count' => $count + 1];
+    }
+
+    /** The thread the comment sits in (a reply opens its parent's thread), for the editor's comment deep link (R3-09). */
+    private function threadId(): int
+    {
+        return (int) ($this->comment->parent_id ?: $this->comment->id);
     }
 }
