@@ -144,8 +144,9 @@ class OutsideCollaboratorAssetsTest extends AccessTestCase
         $this->assertStringContainsString('"asset":'.$used->id, $exported);
         $this->assertStringNotContainsString('"asset":'.$secret->id, $exported);
 
-        // live session started by the outside editor
-        $live = $this->actingAs($sharee)->postJson("/api/decks/{$this->deck->id}/present-sessions", ['slide_index' => 0, 'step' => 0])->assertCreated()->json('token');
+        // live session (an outside editor may not publish one since EA-1 S-03, so the team's editor starts it): the
+        // refused id never made it into the deck, so it is not in the audience payload either
+        $live = $this->actingAs($this->editor)->postJson("/api/decks/{$this->deck->id}/present-sessions", ['slide_index' => 0, 'step' => 0])->assertCreated()->json('token');
         $this->app['auth']->forgetGuards();
         $payload = json_decode($this->get("/live/{$live}/payload")->streamedContent(), true);
         $this->assertArrayHasKey((string) $used->id, $payload['assets']);
