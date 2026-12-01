@@ -21,6 +21,8 @@
         </include>
     </source>
     <php>
+        <!-- The full suite peaks near 175 MB; the CLI default of 128 MB kills `php artisan test` part way (EA-3). -->
+        <ini name="memory_limit" value="1G"/>
         <env name="DOT_CRON_ESSENTIAL_ONLY" value="false"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
