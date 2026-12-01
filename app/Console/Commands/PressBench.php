@@ -25,11 +25,15 @@ use App\Services\Press\VersionService;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Process\Process;
@@ -75,6 +79,17 @@ class PressBench extends Command
     private array $queries = [];
 
     private bool $listening = false;
+
+    /** When the outermost write transaction began (hrtime), while one is open. */
+    private ?int $lockStart = null;
+
+    /**
+     * How long each outermost write transaction was held, in ms. On SQLite every transaction is IMMEDIATE, so this is
+     * the time the request held the file's one write lock and every other writer (sessions, cache, other editors) waited.
+     *
+     * @var list<float>
+     */
+    private array $lockSpans = [];
 
     private ?User $user = null;
 
@@ -196,6 +211,19 @@ class PressBench extends Command
             DB::listen(function ($query): void {
                 $this->queries[] = ['sql' => $query->sql, 'ms' => (float) $query->time];
             });
+            Event::listen(TransactionBeginning::class, function (TransactionBeginning $e): void {
+                if ($e->connection->transactionLevel() === 1) {
+                    $this->lockStart = hrtime(true);
+                }
+            });
+            $closed = function (TransactionCommitted|TransactionRolledBack $e): void {
+                if ($e->connection->transactionLevel() === 0 && $this->lockStart !== null) {
+                    $this->lockSpans[] = (hrtime(true) - $this->lockStart) / 1e6;
+                    $this->lockStart = null;
+                }
+            };
+            Event::listen(TransactionCommitted::class, $closed);
+            Event::listen(TransactionRolledBack::class, $closed);
             $this->listening = true;
         }
     }
@@ -276,6 +304,7 @@ class PressBench extends Command
         $request->setUserResolver(fn () => $as ?? $this->user);
 
         $this->queries = [];
+        $this->lockSpans = [];
         gc_collect_cycles();
         memory_reset_peak_usage();
         $before = memory_get_usage();
@@ -298,6 +327,7 @@ class PressBench extends Command
         $peak = (memory_get_peak_usage() - $before) / 1048576;
         $body = $streamed ? '' : (string) $response->getContent();
         $queries = $this->queries;
+        $spans = $this->lockSpans;
         $kernel->terminate($request, $response);
 
         $patterns = [];
@@ -317,6 +347,7 @@ class PressBench extends Command
             'status' => $response->getStatusCode(), 'ms' => $ms, 'bytes' => $streamed ? $streamedBytes : strlen($body), 'gz' => $streamed ? ($response->headers->get('Content-Encoding') === 'gzip' ? $streamedBytes : 0) : ($body === '' ? 0 : strlen((string) gzencode($body, 6))),
             'queries' => count($queries), 'sql_ms' => array_sum(array_column($queries, 'ms')), 'peak_mb' => $peak, 'nplus1' => $nplus1, 'body' => $body,
             'request_bytes' => $content === null ? 0 : strlen($content),
+            'lock_ms' => array_sum($spans), 'lock_max_ms' => $spans === [] ? 0.0 : max($spans),
         ];
     }
 
@@ -352,6 +383,10 @@ class PressBench extends Command
         $this->put($section, "{$prefix}.queries", $r['queries']);
         $this->put($section, "{$prefix}.bytes", $r['bytes']);
         $this->put($section, "{$prefix}.peak_delta_mb", $r['peak_mb']);
+        if (($r['lock_ms'] ?? 0) > 0) {
+            $this->put($section, "{$prefix}.write_lock_ms", $r['lock_ms']);
+            $this->put($section, "{$prefix}.write_lock_max_ms", $r['lock_max_ms']);
+        }
         if ($r['gz'] > 0) {
             $this->put($section, "{$prefix}.gzip_bytes", $r['gz']);
         }
@@ -506,9 +541,11 @@ class PressBench extends Command
             $r = $this->repeat(fn () => $this->hit('GET', "/api/decks/{$deck->id}/versions/{$v->id}"), $runs);
             $this->putCall('versions', "{$size}.show", $r);
 
+            $this->lockSpans = [];
             $t = hrtime(true);
             $versions->restore($deck, $v->fresh(), $this->user);
             $this->put('versions', "{$size}.restore.ms", (hrtime(true) - $t) / 1e6);
+            $this->put('versions', "{$size}.restore.write_lock_ms", array_sum($this->lockSpans));
 
             // An editing hour: auto version at most every 20 minutes -> 3 per hour per active deck, 40 kept.
             $this->put('versions', "{$size}.auto_per_active_hour", (int) (60 / VersionService::AUTO_INTERVAL_MINUTES));
@@ -870,6 +907,17 @@ class PressBench extends Command
                 break;
             }
         }
+        $spans = [];
+        foreach ($results as $r) {
+            foreach ($r['lock_spans'] ?? [] as $l) {
+                $spans[] = $l;
+            }
+        }
+        if ($spans !== []) {
+            sort($spans);
+            $this->put($section, "{$prefix}.write_lock_p95_ms", $spans[min(count($spans) - 1, (int) floor(0.95 * count($spans)))]);
+            $this->put($section, "{$prefix}.write_lock_max_ms", end($spans));
+        }
         $queries = array_sum(array_column($results, 'queries'));
         if ($queries > 0 && $lat !== []) {
             $this->put($section, "{$prefix}.queries_per_request", $queries / count($lat));
@@ -937,6 +985,7 @@ class PressBench extends Command
         $locked = 0;
         $errors = 0;
         $this->queries = [];
+        $this->lockSpans = [];
         for ($i = 0; $i < $a['batches']; $i++) {
             $ops = DeckGenerator::dragOps($slide->id, $ids, (int) $a['ops'], random_int(1, 99));
             $t = hrtime(true);
@@ -951,7 +1000,7 @@ class PressBench extends Command
             $lat[] = round((hrtime(true) - $t) / 1e6, 1);
         }
 
-        return ['ok' => true, 'latencies' => $lat, 'errors' => $errors, 'locked' => $locked, 'queries' => count($this->queries)];
+        return ['ok' => true, 'latencies' => $lat, 'errors' => $errors, 'locked' => $locked, 'queries' => count($this->queries), 'lock_spans' => array_map(fn ($ms) => round($ms, 1), $this->lockSpans)];
     }
 
     /** @return array<string, mixed> */
