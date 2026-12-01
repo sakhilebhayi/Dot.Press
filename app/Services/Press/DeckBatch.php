@@ -63,7 +63,7 @@ final class DeckBatch
     public array $activity = [];
 
     /**
-     * @param  Closure(list<int>): bool  $assetsAllowed  true when every id is an asset of the deck's own team
+     * @param  Closure(list<int>): bool  $assetsAllowed  true when every id is an asset of the deck's own team that the acting person may use (OpApplier::assetRule)
      */
     public function __construct(
         private readonly Deck $deck,

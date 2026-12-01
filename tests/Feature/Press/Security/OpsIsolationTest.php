@@ -99,8 +99,15 @@ class OpsIsolationTest extends AccessTestCase
             ['op' => 'el.add', 'slide' => $slideId, 'el' => ['id' => 'i1', 'type' => 'image', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'src' => ['asset' => $secret->id]]],
         ])->assertOk();
 
-        // The asset belongs to the deck's own team, so the deck may use it. The recipient only gets a signed URL if the document lists it.
-        $this->assertSame([], $response->json('skipped'));
+        // X-01: the asset belongs to the deck's own team, but the recipient is not in that team and the deck does not
+        // use it. Letting the op through would hand them the bytes through the export, package, live session or link.
+        $this->assertSame([0], collect($response->json('skipped'))->pluck('index')->all());
+        $this->assertStringNotContainsString('"asset":'.$secret->id, json_encode(Slide::find($slideId)->els));
+
+        // A team member may place the same asset.
+        $this->send($this->editor, $this->deck, [
+            ['op' => 'el.add', 'slide' => $slideId, 'el' => ['id' => 'i2', 'type' => 'image', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'src' => ['asset' => $secret->id]]],
+        ])->assertOk()->assertJsonPath('skipped', []);
     }
 
     public function test_the_sanitiser_refuses_ids_with_a_trailing_newline(): void

@@ -67,9 +67,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('assets/{asset}/usage', [AssetController::class, 'usage'])->middleware('throttle:press-assets')->name('assets.usage');
     Route::post('assets/{asset}/poster', [AssetController::class, 'poster'])->middleware('throttle:press-upload')->name('assets.poster');
     Route::get('assets/{asset}/file', [AssetController::class, 'file'])
+        ->whereNumber('asset')
         ->middleware(['signed:relative', 'throttle:press-asset-file'])
         ->name('assets.file');
     Route::get('assets/{asset}/download', [AssetController::class, 'download'])
+        ->whereNumber('asset')
         ->middleware(['signed:relative', 'throttle:press-asset-file'])
         ->name('assets.download');
 

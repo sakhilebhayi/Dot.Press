@@ -25,11 +25,12 @@ class AssetPolicy
      */
     public function view(User $user, Asset $asset): bool
     {
-        $team = $asset->project->team;
+        // The project is read through the person's own access scope: for someone outside the team it may be missing.
+        $team = $asset->project?->team;
 
         // Team members reach the project's assets through the team; anyone else only the ones a deck shared with
         // them actually uses.
-        return $user->belongsToTeam($team) || DeckAccess::canViewAssetThroughDeck($user, $asset);
+        return ($team !== null && $user->belongsToTeam($team)) || DeckAccess::canViewAssetThroughDeck($user, $asset);
     }
 
     /**

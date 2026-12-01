@@ -11,6 +11,7 @@ use App\Services\Press\Assets\AssetStore;
 use App\Services\Press\Assets\AssetStreamer;
 use App\Services\Press\Assets\AssetUrls;
 use App\Services\Press\Assets\AssetUsage;
+use App\Services\Press\DeckAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -196,8 +197,14 @@ class AssetController extends Controller
         ], 201);
     }
 
-    public function file(Request $request, Asset $asset): Response
+    /**
+     * The signed file routes bind the asset by hand: the Asset model's team scope would answer 404 to a person a deck
+     * was shared with from outside the team before AssetPolicy::view could admit the deck's own pictures (S-04).
+     * DeckAccess::viewableAsset admits only those; any other id is a 404 like an id that does not exist.
+     */
+    public function file(Request $request, string $asset): Response
     {
+        $asset = $this->viewable($request, $asset);
         $this->authorize('view', $asset);
 
         $variant = in_array($request->query('v'), AssetUrls::VARIANTS, true) ? $request->query('v') : 'orig';
@@ -205,11 +212,20 @@ class AssetController extends Controller
         return app(AssetStreamer::class)->respond($request, $asset, $variant);
     }
 
-    public function download(Request $request, Asset $asset): Response
+    public function download(Request $request, string $asset): Response
     {
+        $asset = $this->viewable($request, $asset);
         $this->authorize('view', $asset);
 
         return app(AssetStreamer::class)->respond($request, $asset, 'orig', attachment: true);
+    }
+
+    private function viewable(Request $request, string $id): Asset
+    {
+        $asset = DeckAccess::viewableAsset($request->user(), $id);
+        abort_if($asset === null, 404);
+
+        return $asset;
     }
 
     /**
