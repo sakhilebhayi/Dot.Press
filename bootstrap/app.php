@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsurePlatformOperator;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MemoizeDeckAccess;
 use App\Http\Middleware\OwnHostIsStateful;
+use App\Http\Middleware\RunInlineHousekeeping;
 use App\Http\Middleware\SecurityHeaders;
 use App\Services\Guardian\ErrorCounter;
 use App\Support\CentralSignIn;
@@ -46,12 +47,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [OwnHostIsStateful::class]);
         // R-50: the browser's own calls stop when the current company no longer holds Dot.Press (a bearer token passes).
         $middleware->api(append: [EnsureCompanyEntitled::class]);
+        // EA-2: retention while the scheduler's jobs are paused, after the response of a signed-in request (see it).
+        $middleware->api(append: [RunInlineHousekeeping::class]);
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             // R-50: signed-in pages only; public and shared links are untouched (see the middleware).
             EnsureCompanyEntitled::class,
+            // EA-2: retention while the scheduler's jobs are paused, after the response of a signed-in request.
+            RunInlineHousekeeping::class,
         ]);
 
         // An empty string is a value in the document: alt="" marks a picture as decorative (spec section 6, and the review
