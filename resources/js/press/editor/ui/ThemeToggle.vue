@@ -23,7 +23,7 @@ function next() {
 </script>
 
 <template>
-    <button type="button" class="pr-btn pr-btn--ghost pr-btn--icon" :aria-label="isDark ? 'Use the light theme' : 'Use the dark theme'" :data-tip="isDark ? 'Light theme' : 'Dark theme'" @click="next">
+    <button type="button" class="pr-btn pr-btn--ghost pr-btn--icon" :aria-label="isDark ? 'Use the light theme' : 'Use the dark theme'" :data-tip="isDark ? 'Light theme' : 'Dark theme'" data-tip-end @click="next">
         <Ico :name="isDark ? 'sun' : 'moon'" />
     </button>
 </template>

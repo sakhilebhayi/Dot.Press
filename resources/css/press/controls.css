@@ -67,7 +67,7 @@
 .c-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); box-shadow: 0 0 0 3px var(--paper); transition: transform var(--d-2) var(--spring); }
 .c-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); }
 .c-range:active::-webkit-slider-thumb { transform: scale(1.15); }
-.c-range:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-1); }
+.c-range:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); border-radius: var(--r-1); }
 .c-slider.is-mixed .c-range::-webkit-slider-thumb { border-style: dashed; }
 .c-slider.is-mixed .c-slider-v { color: var(--muted); font-style: italic; }
 .c-range:disabled { opacity: 0.4; }
@@ -78,7 +78,7 @@
 .c-seg-b { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-1); background: transparent; color: var(--ink-2); font-size: var(--t-sm); font-weight: 500; white-space: nowrap; transition: background-color var(--d-1) var(--ease-snap), color var(--d-1); }
 .c-seg-b:hover { color: var(--ink); }
 .c-seg-b.is-on { background: var(--sheet); border-color: var(--line-strong); color: var(--ink); box-shadow: 0 1px 0 rgb(20 23 26 / 0.06); }
-.c-seg-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.c-seg-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; box-shadow: var(--focus-ring); }
 
 /* toggle */
 .c-tog { display: grid; gap: 4px; }
@@ -91,7 +91,7 @@
 .c-tog.is-mixed .c-tog-knob { transform: translateX(7px); }
 .c-tog-l { flex: 1; min-width: 0; }
 .c-tog-m { order: 1; color: var(--muted); }
-.c-tog-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--r-1); }
+.c-tog-b:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; box-shadow: var(--focus-ring); border-radius: var(--r-1); }
 
 /* select */
 .c-select, .c-color { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0 8px 0 10px; text-align: left; }

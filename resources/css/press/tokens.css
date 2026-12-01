@@ -20,6 +20,10 @@
     --warn: #9a5b00;
     --bad: #b3261e;
     --focus: #f2a100;
+    /* EA-6 A-01: amber alone is about 2.1:1 on white, under WCAG 1.4.11's 3:1. The ring keeps amber outside and adds an
+       ink edge inside (the outline's offset gap), which reads on every surface: ink on light, light ink on dark. */
+    --focus-edge: var(--ink);
+    --focus-ring: 0 0 0 2px var(--focus-edge);
     --selection: #14171a;
     --stage: #e2e5e7;
     --hover: #e6e9eb;

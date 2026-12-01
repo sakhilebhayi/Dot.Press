@@ -9,7 +9,8 @@ import { installThemeBridge } from './press/themeBridge.js';
 
 installThemeBridge();
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// EA-6 U-01: the product's name, never the framework's (the release build has no VITE_APP_NAME, and the host's APP_NAME was "Laravel").
+const appName = import.meta.env.VITE_APP_NAME && import.meta.env.VITE_APP_NAME !== 'Laravel' ? import.meta.env.VITE_APP_NAME : 'Dot.Press';
 
 createInertiaApp({
     // A page that already names the product (the landing page) is not suffixed twice.

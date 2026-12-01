@@ -3,13 +3,17 @@
 import Ico from './Ico.vue';
 
 defineProps({ toast: { type: Object, default: null } });
+// EA-6 A-02: a live region that is inserted together with its text is often not read. These two stay in the page and
+// only their text changes: errors interrupt (alert), everything else waits its turn (status).
 const emit = defineEmits(['dismiss', 'run']);
 </script>
 
 <template>
-    <div class="tt-host" aria-live="off">
+    <div class="tt-host">
+        <p class="pr-sr" role="status" aria-live="polite" aria-atomic="true">{{ toast && toast.kind !== 'error' ? toast.message : '' }}</p>
+        <p class="pr-sr" role="alert" aria-atomic="true">{{ toast && toast.kind === 'error' ? toast.message : '' }}</p>
         <Transition name="tt">
-            <div v-if="toast" :key="toast.id" class="tt" :class="`tt--${toast.kind}`" role="status">
+            <div v-if="toast" :key="toast.id" class="tt" :class="`tt--${toast.kind}`">
                 <span class="tt-bead" aria-hidden="true"></span>
                 <span class="tt-msg">{{ toast.message }}</span>
                 <button v-if="toast.action" type="button" class="tt-act" @click="emit('run', toast)">{{ toast.action.label }}</button>

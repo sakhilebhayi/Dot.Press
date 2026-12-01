@@ -189,16 +189,55 @@ jobs:
       - name: npm audit
         run: npm audit --audit-level=high
 
+  accessibility:
+    # EA-6: the rendered sweep (scripts/dev/a11y/sweep.mjs): axe-core WCAG 2.2 AA on every page at 1440/768/390 px,
+    # light and dark, signed out and signed in (local PressDemoSeeder account), plus horizontal overflow. Any violation
+    # fails the gate, so an accessibility regression cannot reach a release unnoticed.
+    name: Accessibility (axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, intl, sqlite3, pdo_sqlite, bcmath, gd, zip, xml, fileinfo
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install JS dependencies and build
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Seeded local app
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate:fresh --seed --seeder=PressDemoSeeder --force
+          php artisan serve --port=8793 > storage/logs/serve.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8793/up && break; sleep 1; done
+      - name: Sweep
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node scripts/dev/a11y/sweep.mjs http://127.0.0.1:8793 --ci
+
   gate:
     name: Quality gate (all checks must pass)
     runs-on: ubuntu-latest
-    needs: [tests, assets, static-analysis, audit]
+    needs: [tests, assets, static-analysis, audit, accessibility]
     if: always()
     steps:
-      - name: Require tests, assets, PHPStan and the dependency audit to have passed
+      - name: Require tests, assets, PHPStan, the dependency audit and the accessibility sweep to have passed
         run: |
           echo "tests:           ${{ needs.tests.result }}"
           echo "assets:          ${{ needs.assets.result }}"
           echo "static-analysis: ${{ needs.static-analysis.result }}"
           echo "audit:           ${{ needs.audit.result }}"
-          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.static-analysis.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ]
+          echo "accessibility:   ${{ needs.accessibility.result }}"
+          [ "${{ needs.tests.result }}" = "success" ] && [ "${{ needs.assets.result }}" = "success" ] && [ "${{ needs.static-analysis.result }}" = "success" ] && [ "${{ needs.audit.result }}" = "success" ] && [ "${{ needs.accessibility.result }}" = "success" ]

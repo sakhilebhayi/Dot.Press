@@ -344,8 +344,22 @@ function onKey(e) {
         e.preventDefault();
         const el = listEl.value.querySelector(`[data-id="${CSS.escape(id)}"]`);
         const r = el.getBoundingClientRect();
-        ui.contextMenu = { x: r.left + 60, y: r.top + 20, items: menuItems(id) };
+        ui.contextMenu = { x: r.left + 60, y: r.top + 20, items: [...menuItems(id), ...keyboardSectionItems(id)] };
     }
+}
+
+// EA-6 A-03: section headers are mouse targets inside the listbox (a listbox may hold only options), so the keyboard menu
+// (Context Menu key or Shift+F10 on a slide) carries their actions: this slide's section, and every collapsed section,
+// whose slides cannot be focused until it is expanded.
+function keyboardSectionItems(id) {
+    const headers = rows.value.filter((r) => r.kind === 'section' && r.id);
+    const own = rows.value.find((r) => r.kind === 'slide' && r.slide.id === id)?.sectionId;
+    const mine = headers.find((h) => h.id === own);
+    const items = [];
+    if (mine) items.push({ separator: true }, { heading: `Section: ${mine.title || 'Untitled section'}` }, ...sectionMenu(mine).filter((x) => !x.separator));
+    const closed = headers.filter((h) => h.collapsed && h.id !== own);
+    if (closed.length) items.push({ separator: true }, { heading: 'Collapsed sections' }, ...closed.map((h) => ({ label: `Expand ${h.title || 'Untitled section'}`, run: () => toggleSection(h.id) })));
+    return items;
 }
 
 // ---- hover preview ----------------------------------------------------------------------------------

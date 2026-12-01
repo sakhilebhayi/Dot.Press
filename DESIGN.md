@@ -106,7 +106,7 @@ components:
 
 ## Colors
 
-Paper `#EEF0F1` is the ground and the stage is slightly darker, `#E2E5E7`, so a white slide reads as a sheet. Ink `#14171A` carries text, solid beads and primary buttons. Muted `#5B6269` is secondary text and passes AA on paper. Amber `#F2A100` is only the current bead, the focus ring, the live slide and the selected thumbnail edge; text on amber is ink. Good, warn and bad are for review states and always come with an icon and a word. The dark theme keeps the same roles: paper `#101214`, sheet `#191C1F`, ink `#ECEEF0`, amber `#FFB52E`.
+Paper `#EEF0F1` is the ground and the stage is slightly darker, `#E2E5E7`, so a white slide reads as a sheet. Ink `#14171A` carries text, solid beads and primary buttons. Muted `#5B6269` is secondary text and passes AA on paper. Amber `#F2A100` is only the current bead, the focus ring, the live slide and the selected thumbnail edge; text on amber is ink. The focus ring is amber outside with a 2px ink edge inside (`--focus-ring`): amber alone is about 2.1:1 on white, under the 3:1 that WCAG 1.4.11 asks of a focus indicator, and the ink edge carries that contrast on both themes. Good, warn and bad are for review states and always come with an icon and a word. The dark theme keeps the same roles: paper `#101214`, sheet `#191C1F`, ink `#ECEEF0`, amber `#FFB52E`.
 
 ## Typography
 
