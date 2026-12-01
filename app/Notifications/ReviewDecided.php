@@ -37,11 +37,11 @@ class ReviewDecided extends Notification implements ShouldQueue
 
         $mail = PressMail::message()
             ->subject(MailText::subject("{$this->reviewer->name} {$verdict} \"{$this->deck->title}\""))
-            ->greeting('Hello '.MailText::plain($notifiable->name, 80))
-            ->line(MailText::plain($this->reviewer->name, 80)." {$verdict} \"".MailText::plain($this->deck->title, 120).'".');
+            ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
+            ->line(MailText::line(MailText::plain($this->reviewer->name, 80)." {$verdict} \"".MailText::plain($this->deck->title, 120).'".'));
 
         if ($this->review->decision_note) {
-            $mail->line('"'.MailText::plain($this->review->decision_note, 2000).'"');
+            $mail->line(MailText::line('"'.MailText::plain($this->review->decision_note, 2000).'"'));
         }
 
         return PressMail::optional($mail->action('Open the deck', DeckLinks::editor($this->deck)));

@@ -40,9 +40,9 @@ class DeckMention extends Notification implements ShouldQueue
     {
         return PressMail::optional(PressMail::message()
             ->subject(MailText::subject("{$this->author->name} mentioned you in \"{$this->deck->title}\""))
-            ->greeting('Hello '.MailText::plain($notifiable->name, 80))
-            ->line(MailText::plain($this->author->name, 80).' mentioned you in a comment on "'.MailText::plain($this->deck->title, 120).'".')
-            ->line('"'.MailText::plain($this->excerpt()).'"')
+            ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
+            ->line(MailText::line(MailText::plain($this->author->name, 80).' mentioned you in a comment on "'.MailText::plain($this->deck->title, 120).'".'))
+            ->line(MailText::line('"'.MailText::plain($this->excerpt()).'"'))
             ->action('Open the deck', DeckLinks::editor($this->deck, $this->comment->slide_id)));
     }
 

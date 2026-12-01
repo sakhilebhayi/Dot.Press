@@ -35,11 +35,11 @@ class ReviewRequested extends Notification implements ShouldQueue
     {
         $mail = PressMail::message()
             ->subject(MailText::subject("{$this->requester->name} asked you to review \"{$this->deck->title}\""))
-            ->greeting('Hello '.MailText::plain($notifiable->name, 80))
-            ->line(MailText::plain($this->requester->name, 80).' asked you to review "'.MailText::plain($this->deck->title, 120).'".');
+            ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
+            ->line(MailText::line(MailText::plain($this->requester->name, 80).' asked you to review "'.MailText::plain($this->deck->title, 120).'".'));
 
         if ($this->review->note) {
-            $mail->line('"'.MailText::plain($this->review->note, 2000).'"');
+            $mail->line(MailText::line('"'.MailText::plain($this->review->note, 2000).'"'));
         }
 
         return PressMail::optional($mail->action('Open the deck', DeckLinks::editor($this->deck)));

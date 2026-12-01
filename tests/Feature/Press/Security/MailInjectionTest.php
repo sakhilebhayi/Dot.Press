@@ -21,8 +21,16 @@ class MailInjectionTest extends AccessTestCase
 
     private function assertPlain(string $html): void
     {
-        $this->assertStringNotContainsString('href="https://evil.example', $html);
-        $this->assertStringNotContainsString('src="https://evil.example', $html);
+        // Read the mail as a client does: no element may link to or load from the writer's address. (A string search for
+        // `href="https://evil` would also match the typed words, which since R3-02 arrive once-escaped as visible text.)
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($html);
+        foreach ((new \DOMXPath($dom))->query('//*[@href or @src]') ?: [] as $node) {
+            $this->assertInstanceOf(\DOMElement::class, $node);
+            $this->assertStringNotContainsString('evil.example', $node->getAttribute('href').$node->getAttribute('src'));
+        }
+        $this->assertSame(0, $dom->getElementsByTagName('script')->length);
+        $this->assertStringNotContainsString('<a href="https://evil.example', $html);
         $this->assertStringNotContainsString('<script', $html);
         $this->assertStringNotContainsString('<img src="https://evil', $html);
         $this->assertStringContainsString('evil.example', $html, 'the words stay readable, they are just not live');

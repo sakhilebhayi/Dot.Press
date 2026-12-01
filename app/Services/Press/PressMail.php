@@ -12,7 +12,7 @@ final class PressMail
 {
     public static function message(): MailMessage
     {
-        return (new MailMessage)->salutation("Regards,  \n".MailText::plain((string) config('mail.brand', 'Dot.Press'), 60));
+        return (new MailMessage)->salutation(MailText::line("Regards,  \n".MailText::plain((string) config('mail.brand', 'Dot.Press'), 60)));
     }
 
     /** Call last (after the action), so the line lands under the button. */
