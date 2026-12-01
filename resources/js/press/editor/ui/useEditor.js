@@ -36,6 +36,7 @@ import { createApi, createKeepaliveBeacon, createTransport, safeStorage } from '
 import { createToasts } from './toasts.js';
 import { saveInfo } from './saveState.js';
 import { skippedNotice } from './skippedNotice.js';
+import { FORM, keyScope } from './keyScope.js';
 import { activePanel, hasPanel, listPanels, registerPanel } from '../panels/registry.js';
 
 const UI_PREFS_KEY = 'press:ui:v1';
@@ -47,7 +48,6 @@ const READ_OK = new Set([
 ]);
 // Copy, cut and paste belong to the browser's own clipboard events, not to keydown.
 const NATIVE = new Set(['edit.copy', 'edit.cut', 'edit.paste', 'edit.pastePlain']);
-const FORM = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], .ProseMirror';
 const FIELD_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 const uuid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`);
@@ -314,16 +314,6 @@ export function useEditor(props) {
   const onOffline = () => sync.setOnline(false);
   const onUnload = () => { sync.flush({ unloading: true }); };
 
-  function keyScope(e) {
-    const t = e.target;
-    if (!(t instanceof Element)) return 'canvas';
-    if (t.closest(FORM)) return null;
-    if (t.closest('[role="dialog"], [role="menu"], [role="menuitem"], [data-no-shortcuts]')) return null;
-    if (t.closest('[data-keyscope="spine"]')) return 'spine';
-    if (t.closest('[data-keyscope="stage"]') || t === document.body || t === document.documentElement) return 'canvas';
-    if (t.closest('button, a, [role="button"], [role="tab"]') && !(e.metaKey || e.ctrlKey || e.altKey)) return null;
-    return 'canvas';
-  }
   const SHELL = {
     'view.help': () => { ui.help = !ui.help; },
     'present.start': () => { present('here'); },
