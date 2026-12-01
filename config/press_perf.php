@@ -20,4 +20,10 @@ return [
     // Version snapshots are stored gzipped (base64) when that saves most of the space; reads undo it transparently.
     'version_compress' => (bool) env('PRESS_VERSION_COMPRESS', true),
     'version_compress_min_bytes' => 8192,
+
+    // EA-5 X-03: storage per team (the sum of its assets), checked before an upload, an import picture or a poster frame
+    // is written. 0 turns the limit off. Uploads also stop while the upload disk has less than min_free_disk_mb free,
+    // because a full disk on the shared host stops every app on it.
+    'team_storage_quota_mb' => (int) env('PRESS_TEAM_STORAGE_QUOTA_MB', 5120),
+    'min_free_disk_mb' => (int) env('PRESS_MIN_FREE_DISK_MB', 1024),
 ];

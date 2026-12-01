@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Press\Assets\AssetLimits;
+use App\Services\Press\Assets\AssetRejected;
+use App\Services\Press\Assets\StorageQuota;
 use App\Services\Press\Import\ImportedDeckBuilder;
 use App\Services\Press\Import\ImportException;
 use App\Services\Press\Import\PptxImporter;
@@ -27,6 +29,16 @@ class DeckImportController extends Controller
         $path = $file->getRealPath();
         if ($path === false) {
             throw ValidationException::withMessages(['file' => 'The upload could not be read.']);
+        }
+        // EA-5 X-03: a team whose storage is already full gets a clear answer before the file is read. Each picture is
+        // checked again as it is stored (AssetStore::ingest); the size of the file stands in for its pictures here.
+        $team = $request->user()->currentTeam;
+        if ($team !== null) {
+            try {
+                StorageQuota::assertRoomFor((int) $team->id, null, (int) $file->getSize());
+            } catch (AssetRejected $e) {
+                throw ValidationException::withMessages(['file' => $e->getMessage()]);
+            }
         }
         if (! app()->runningUnitTests()) {
             @set_time_limit(120); // a request-scoped limit; in a test it would cap the rest of the whole run
