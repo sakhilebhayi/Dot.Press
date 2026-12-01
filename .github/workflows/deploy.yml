@@ -10,7 +10,7 @@ name: Deploy to Production
 #           history that was never pushed (drift.yml says which; the code
 #           version is unknown either way). Run drift.yml first and read it.
 #           `adopt` takes a rollback copy of the whole folder, turns it
-#           into a checkout of origin/main (host-only commits are kept on a
+#           into a checkout of the tested main commit (host-only commits are kept on a
 #           local host-before-adopt-* branch) WITHOUT deleting anything untracked
 #           (.env, storage/, database/, uploads) and then continues as a deploy,
 #           except that pending migrations are only LISTED unless `migrate` is
@@ -25,7 +25,7 @@ name: Deploy to Production
 #      database (deploy mode: `press:backup-database --keep=14`, SQLite's online
 #      backup API plus PRAGMA integrity_check, into storage/backups; if it fails
 #      the release stops BEFORE the code changes and the site is brought back
-#      up on the previous release), code to origin/main,
+#      up on the previous release), code to the exact main commit CI tested (EA-3 C-01),
 #      composer install, production invariants (APP_DEBUG forced false; a
 #      warning, not a change, for APP_ENV=local, an http APP_URL, or a setting
 #      this host cannot run: a non-SQLite database, reverb/pusher/ably
@@ -79,6 +79,10 @@ jobs:
           CONFIRM: ${{ github.event.inputs.confirm }}
           MIGRATE_INPUT: ${{ github.event.inputs.migrate }}
         run: |
+          # EA-3 C-01: a release ships the exact commit CI just tested, and only from main.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow from main (it was dispatched from $GITHUB_REF)."; exit 1
+          fi
           case "$CONFIRM" in
             deploy|adopt) ;;
             *) echo '::error::Confirmation input must be exactly "deploy" or "adopt" -- aborting.'; exit 1 ;;
@@ -103,11 +107,11 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # resources/js/app.js imports from vendor/ (tightenco/ziggy): the JS build
       # needs Composer's packages on the runner first.
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
@@ -116,7 +120,7 @@ jobs:
       - name: Install PHP packages the JS imports from vendor/
         run: composer install --no-dev --no-scripts --no-interaction --prefer-dist --no-progress
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -175,10 +179,21 @@ jobs:
               MODE="${{ needs.confirm.outputs.mode }}" \
               MIGRATE="${{ needs.confirm.outputs.migrate }}" \
               REPO_URL="$REPO_URL" \
+              RELEASE_SHA="${{ github.sha }}" \
               'bash -s' <<'DEPLOY'
           set -euo pipefail
           cd "$DEPLOY_PATH"
           PHP=php
+          # EA-3 C-01: the commit CI tested and the runner built the frontend from. The host checks out exactly this
+          # commit, never "whatever origin/main is now" (a merge during the run would ship untested code).
+          case "$RELEASE_SHA" in
+            *[!0-9a-f]*|'') echo "::error::RELEASE_SHA is not a commit id"; exit 1 ;;
+          esac
+          [ "${#RELEASE_SHA}" -eq 40 ] || { echo "::error::RELEASE_SHA must be a full 40-character commit id"; exit 1; }
+          release_ok() {
+            git cat-file -e "$RELEASE_SHA^{commit}" 2>/dev/null && git merge-base --is-ancestor "$RELEASE_SHA" origin/main \
+              || { echo "::error::Commit $RELEASE_SHA is not on main (fetched origin/main is $(git rev-parse --short origin/main))."; return 1; }
+          }
           DOCROOT="$(dirname "$DEPLOY_PATH")"
           APPDIR="$(basename "$DEPLOY_PATH")"
           STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
@@ -250,11 +265,12 @@ jobs:
             git init -q
             git remote add origin "$REPO_URL"
             git fetch -q origin main
-            git reset -q origin/main
+            release_ok
+            git reset -q "$RELEASE_SHA"
             echo "== Tracked files that differ on the host (replaced by main; copies are in the rollback tar):"
             git status --short | grep -v '^??' || echo "   (none)"
             git checkout -q -- .
-            git checkout -q -B main origin/main
+            git checkout -q -B main "$RELEASE_SHA"
           else
             echo "== Current release: $(git rev-parse --short HEAD)"
             if [ "$MODE" = "adopt" ]; then
@@ -271,6 +287,7 @@ jobs:
               git status --short | grep -v '^??' | head -40 || echo "   (none)"
             fi
             git fetch -q origin main
+            release_ok
             $PHP artisan down --retry=30 || true
             # ---- database copy before anything changes (EA-2, O-01)
             # The nightly backup is paused under the owner's cron order, so every
@@ -287,9 +304,10 @@ jobs:
                 exit 1
               fi
             fi
-            git reset --hard origin/main
-            git checkout -q -B main origin/main
+            git reset --hard "$RELEASE_SHA"
+            git checkout -q -B main "$RELEASE_SHA"
           fi
+          [ "$(git rev-parse HEAD)" = "$RELEASE_SHA" ] || { echo "::error::The host is at $(git rev-parse HEAD), not the tested commit $RELEASE_SHA"; exit 1; }
           echo "== Code: $(git rev-parse --short HEAD)"
 
           # ---- files on the host that main does not have
@@ -528,76 +546,31 @@ jobs:
           echo "== crontab: $MINE line(s) for $MARK installed, $OTHERS other line(s) preserved"
           CRON
 
-      - name: Smoke-check the live site
+      # EA-3 C-02: one check of the live release (pages with the app's own content, the new build, APP_URL, no debug
+      # page, and the application folder not readable over HTTP), in scripts/ops/site-check.sh. The host's bot
+      # protection answers the runner with 200 challenge pages, and a bare 200 proves nothing, so the script first
+      # asks for a path that cannot exist: unless the app answers it 404, the runner's view is inconclusive and the
+      # same script runs on the host instead. The folder probe turns red only on the real file's own content.
+      - name: Check the live site
         run: |
           set -uo pipefail
-          WORK="$(mktemp -d)"
-          FAILED=0
-          for PAGE in "/" "/login" "/up" "/dot-ui/css/dot-ui.min.css" "/fonts/fonts.css" "/favicon.ico" "/robots.txt"; do
-            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL$PAGE" || true)
-            # Central sign-in (R-54, DOTSSO_ENABLED): /login hands over to this app's own /sso/login instead of showing a form. That is a
-            # healthy answer. It is accepted only for that exact redirect, and the target must itself answer (a page or a redirect), never an
-            # error. Any other answer on /login still fails.
-            if [ "$PAGE" = "/login" ] && [ "$CODE" = "302" ]; then
-              TARGET=$(curl -s --max-time 30 -o /dev/null -w '%{redirect_url}' "$SITE_URL$PAGE" || true)
-              if [ "$TARGET" = "$SITE_URL/sso/login" ]; then
-                HOP=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$TARGET" || true)
-                case "$HOP" in
-                  200|302) echo "302 $SITE_URL$PAGE -> $TARGET ($HOP): central sign-in is on"; continue ;;
-                  *) echo "::error::$SITE_URL$PAGE redirects to central sign-in, but $TARGET answered ${HOP:-no response}"; FAILED=1; continue ;;
-                esac
-              fi
-            fi
-            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL$PAGE"; else echo "::error::$SITE_URL$PAGE answered ${CODE:-no response} (expected 200)"; FAILED=1; fi
-          done
-          # No page may point at a Vite dev server: that is what a stray public/hot
-          # file does, and the site then renders with no styles at all.
-          for PAGE in "/" "/login"; do
-            if curl -s --max-time 30 "$SITE_URL$PAGE" | grep -qE ':5173|@vite/client'; then
-              echo "::error::$SITE_URL$PAGE references the Vite dev server (a public/hot file on the host): the page has no usable CSS or JS."; FAILED=1
-            else
-              echo "No Vite dev-server references on $SITE_URL$PAGE"
-            fi
-          done
-          for ASSET in $(python3 -c "import json; m=json.load(open('public/build/manifest.json')); print(' '.join(sorted({v['file'] for v in m.values() if v.get('isEntry')} | {f for v in m.values() if v.get('isEntry') for f in v.get('css', [])})))"); do
-            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/build/$ASSET" || true)
-            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL/build/$ASSET"; else echo "::error::$SITE_URL/build/$ASSET answered ${CODE:-no response} (expected 200): the docroot is not serving the new build"; FAILED=1; fi
-          done
-          # Every URL the app writes comes from APP_URL (host header injection defence). A wrong APP_URL would send
-          # every link and form to the wrong host, so compare the route table's base URL with the site just reached.
-          ZIGGY_URL="$(curl -s --max-time 30 "$SITE_URL/login" | python3 -c "import re,sys; m=re.search(r'\"url\":\"([^\"]+)\"', sys.stdin.read()); print(m.group(1).replace('\\\\/','/') if m else '')")"
-          if [ -n "$ZIGGY_URL" ] && [ "${ZIGGY_URL%/}" != "${SITE_URL%/}" ]; then
-            echo "::error::The app builds its URLs from $ZIGGY_URL but the site answers at $SITE_URL: fix APP_URL in the production .env."; FAILED=1
-          else
-            echo "APP_URL matches the site ($SITE_URL)"
-          fi
-          # A GET-only route answering POST is a harmless 405: ~1 KB in
-          # production, an ~840 KB stack-trace page when APP_DEBUG is on.
-          curl -s --max-time 30 -o "$WORK/probe.html" -X POST "$SITE_URL/up" || true
-          if grep -qiE 'vendor/laravel|stack trace' "$WORK/probe.html"; then
-            echo "::error::POST $SITE_URL/up answered with a debug error page: APP_DEBUG is still on."; FAILED=1
-          else
-            echo "No debug page on POST $SITE_URL/up ($(wc -c < "$WORK/probe.html" | tr -d ' ') bytes)"
-          fi
-          rm -rf "$WORK"
-          [ "$FAILED" -eq 0 ] || { echo "::error::Smoke check failed: the deploy is NOT healthy."; exit 1; }
-          echo "== Smoke check passed."
-
-      # Public probe, from the runner, after `artisan up` and the smoke check: the application folder
-      # (~/<host>/<key>/, key = last segment of APP_PATH) must not answer over HTTP. Only status codes are
-      # logged and nothing is read. 200 = served = red run; 301/302/403/404 are fine. It runs after the site
-      # is back up, so it can only turn the run red, never leave the site down. Same path list as
-      # tools/probe-exposure.sh in InfoDot (kept inline: no cross-repo dependency).
-      - name: Probe the application folder from outside
-        run: |
-          set -uo pipefail
-          if [ -z "${APP_PATH:-}" ] || [ -z "${SITE_URL:-}" ]; then echo "::error::APP_PATH or SITE_URL is not set; cannot probe the application folder."; exit 1; fi
+          if [ -z "${APP_PATH:-}" ] || [ -z "${SITE_URL:-}" ]; then echo "::error::APP_PATH or SITE_URL is not set; cannot check the site."; exit 1; fi
           KEY="$(basename "$APP_PATH")"
+          ASSETS=$(python3 -c "import json; m=json.load(open('public/build/manifest.json')); print(' '.join(sorted({v['file'] for v in m.values() if v.get('isEntry')} | {f for v in m.values() if v.get('isEntry') for f in v.get('css', [])})))")
           sleep 5   # the web server re-reads .htaccess lazily
-          BAD=0
-          for P in .env .env.bak-secrets artisan composer.json composer.lock database/database.sqlite storage/logs/laravel.log vendor/autoload.php phpunit.xml; do
-            CODE=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
-            if [ "$CODE" = "200" ]; then echo "::error::$KEY/$P answered 200: the application folder is readable over HTTP"; BAD=1; else echo "$KEY/$P $CODE"; fi
-          done
-          [ "$BAD" = 0 ] || { echo "::error::An application-folder path is served over HTTP. Put 'Require all denied' in the app folder's .htaccess (app-folder-guard.yml in InfoDot) and re-run."; exit 1; }
-          echo "== Application folder not readable over HTTP."
+          # shellcheck disable=SC2086
+          bash scripts/ops/site-check.sh "$SITE_URL" "$KEY" $ASSETS
+          RC=$?
+          if [ "$RC" = 2 ]; then
+            echo "== The runner is being served challenge pages; running the same check on the host."
+            # shellcheck disable=SC2086
+            ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+                "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+                'bash -s' -- "$SITE_URL" "$KEY" $ASSETS < scripts/ops/site-check.sh
+            RC=$?
+            if [ "$RC" = 2 ]; then
+              echo "::warning::Both the runner and the host are served challenge pages, so the live site could not be checked automatically. Open $SITE_URL/up in a browser (expect 'Application up') and confirm $SITE_URL/login goes to the InfoDot sign-in."
+              RC=0
+            fi
+          fi
+          exit "$RC"
