@@ -28,7 +28,7 @@ class RedactLogScriptTest extends TestCase
             'jane.doe@example.com', 'jane.doe%40example.com', 'Jane Doe', // e-mail addresses and a name inside SQL
             '203.0.113.45', '198.51.100.7', '2001:db8:85a3::8a2e:370:7334', // IPv4 and IPv6
             'signature=', '9f86d081884c7d659a2feaa0c55ad015', // the query string of a signed URL
-            '7c4a8d09ca3762af61e59520943dc26494f8941b', 'aGVsbG8gd29ybGQgdGhpcyBpcyBhIHNlY3JldA0xMjM0', // tokens
+            'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'aGVsbG8gd29ybGQgdGhpcyBpcyBhIHNlY3JldA0xMjM0', // tokens
             '0821234567', // a phone number
             '[stacktrace]', '#0 ', 'SecretStackFrameController', 'SocketStream.php', 'acct123', // stack traces, paths
             'PRIVATE-CONTEXT-MARKER', '"userId"', // the context JSON
