@@ -181,14 +181,18 @@ class EcosystemAuthController extends Controller
         return redirect($redirect);
     }
 
-    /** A token minted in a database we share (the original design): found, checked, spent. */
+    /**
+     * A token minted in a database we share (the original design): found, checked, spent. The token must name the
+     * `ecosystem:read` ability itself: Sanctum's can() also says yes to a `*` token (an API or bench token), which must
+     * never become a browser session (EA-1 S-06).
+     */
     private function userFromLocalToken(string $token): ?User
     {
         $accessToken = PersonalAccessToken::findToken($token);
 
         if (
             ! $accessToken
-            || ! $accessToken->can('ecosystem:read')
+            || ! in_array('ecosystem:read', (array) $accessToken->abilities, true)
             || ($accessToken->expires_at && $accessToken->expires_at->isPast())
         ) {
             return null;
