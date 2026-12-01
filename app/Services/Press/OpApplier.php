@@ -10,6 +10,7 @@ use App\Models\Slide;
 use App\Models\Team;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -37,7 +38,18 @@ class OpApplier
         $quiet = Slide::$quiet;
         Slide::$quiet = true;
         try {
-            return DB::transaction(fn () => $this->applyLocked($deck, $user, $client, $key, $ops));
+            // Everything slow that does not have to see the batch's own writes runs with no lock held (EA-5, P-01): the
+            // safety copy is read and packed before the transaction, the auto version and the approval check after it.
+            $prepared = $this->destroys($ops) ? $this->versions->prepareSafety((int) $deck->id) : null;
+            $committed = null;
+            $result = DB::transaction(function () use ($deck, $user, $client, $key, $ops, $prepared, &$committed): array {
+                return $this->applyLocked($deck, $user, $client, $key, $ops, $prepared, $committed);
+            });
+            if ($committed !== null) {
+                $this->afterCommit((int) $deck->id, $user, $committed['approved']);
+            }
+
+            return $result;
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent request with the same key committed first: answer with what it stored.
             $stored = DeckChange::query()->where('deck_id', $deck->id)->where('key', $key)->first();
@@ -55,7 +67,7 @@ class OpApplier
      * @param  list<mixed>  $ops
      * @return array<string, mixed>
      */
-    private function applyLocked(Deck $deck, ?User $user, string $client, string $key, array $ops): array
+    private function applyLocked(Deck $deck, ?User $user, string $client, string $key, array $ops, ?PreparedSnapshot $prepared, ?array &$committed): array
     {
         $locked = Deck::withoutGlobalScopes()->lockForUpdate()->findOrFail($deck->id);
 
@@ -67,11 +79,11 @@ class OpApplier
         $teamId = Project::withoutGlobalScopes()->whereKey($locked->project_id)->value('team_id');
         $batch = new DeckBatch($locked, $this->sanitizer, $this->assetRule($locked, $user, $teamId));
 
-        // What this batch is about to destroy is saved first (see VersionService::safetyBefore).
-        $removes = collect($ops)->contains(fn ($op) => is_array($op) && ($op['op'] ?? null) === 'slide.remove');
-        $resizes = collect($ops)->contains(fn ($op) => is_array($op) && ($op['op'] ?? null) === 'deck.resize');
-        if ($removes || $resizes) {
-            $this->versions->safetyBefore($locked, $user, $removes ? 'Before removing slides' : 'Before resizing the deck');
+        // What this batch is about to destroy is saved first (see VersionService::safetyBefore). The copy prepared
+        // before the lock is used when the deck is still the one it was read from; otherwise it is built here.
+        if ($this->destroys($ops)) {
+            $removes = $this->has($ops, 'slide.remove');
+            $this->versions->safetyBefore($locked, $user, $removes ? 'Before removing slides' : 'Before resizing the deck', $prepared);
         }
 
         $batch->run($ops);
@@ -112,14 +124,54 @@ class OpApplier
             ActivityRecorder::record($locked, $user, $event, $meta);
         }
 
-        $this->versions->autoIfDue($locked, $user);
-
-        // An approval is bound to the content it approved; the review flow withdraws it when the deck has changed.
-        if (class_exists(Reviews::class) && method_exists(Reviews::class, 'refreshStatus')) {
-            Reviews::refreshStatus($locked);
-        }
+        $committed = ['approved' => $locked->status === 'approved'];
 
         return $result;
+    }
+
+    /**
+     * After the batch has committed, with no lock held: the auto version (VersionService::autoAfterCommit) and the
+     * approval check (Reviews::refreshStatusAfterCommit). Both read and hash the whole deck, which used to happen inside
+     * the transaction (317 ms of a 300 slide deck's first batch, during which every other write in the file waited).
+     * Each takes the lock again only for its one-row write. The batch itself is stored either way: if one of them
+     * cannot get the lock in time, that is reported and the person's edit still answers as saved; the next batch runs
+     * both again.
+     */
+    private function afterCommit(int $deckId, ?User $user, bool $approved): void
+    {
+        try {
+            $this->versions->autoAfterCommit($deckId, $user);
+        } catch (QueryException $e) {
+            report($e);
+        }
+
+        // An approval is bound to the content it approved; the review flow withdraws it when the deck has changed.
+        if (! $approved) {
+            return;
+        }
+        try {
+            Reviews::refreshStatusAfterCommit($deckId);
+        } catch (QueryException $e) {
+            report($e);
+        }
+    }
+
+    /** @param  list<mixed>  $ops */
+    private function destroys(array $ops): bool
+    {
+        return $this->has($ops, 'slide.remove') || $this->has($ops, 'deck.resize');
+    }
+
+    /** @param  list<mixed>  $ops */
+    private function has(array $ops, string $name): bool
+    {
+        foreach ($ops as $op) {
+            if (is_array($op) && ($op['op'] ?? null) === $name) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

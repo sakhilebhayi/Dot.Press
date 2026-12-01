@@ -178,6 +178,31 @@ class Reviews
     }
 
     /**
+     * refreshStatus() for a batch that has just committed, run outside its transaction (EA-5, P-01). Hashing a large
+     * deck is the slow part, so it happens with no lock held (and is remembered on the row against `rev`, so the next
+     * reader does not repeat it). Only the one-row status change takes the lock, and only when the deck is still the
+     * one that was hashed: if it moved on, the batch that moved it runs this check itself.
+     */
+    public static function refreshStatusAfterCommit(int $deckId): void
+    {
+        $deck = Deck::withoutGlobalScopes()->find($deckId);
+        if ($deck === null || $deck->status !== 'approved') {
+            return;
+        }
+        if ($deck->approved_hash !== null && DeckHash::current($deck) === $deck->approved_hash) {
+            return;
+        }
+
+        DB::transaction(function () use ($deck): void {
+            $locked = Deck::withoutGlobalScopes()->lockForUpdate()->find($deck->id);
+            if ($locked === null || $locked->status !== 'approved' || (int) $locked->rev !== (int) $deck->rev || $locked->approved_hash !== $deck->approved_hash) {
+                return;
+            }
+            $locked->forceFill(['status' => 'draft'])->save();
+        });
+    }
+
+    /**
      * The status to show: the stored one, except that a deck that differs from what was last approved reads
      * `changed_since_approval` (unless a review is under way).
      */
