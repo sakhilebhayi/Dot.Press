@@ -73,6 +73,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(30)->by('up-m|'.(optional($request->user())->id ?? $request->ip())),
             Limit::perHour(400)->by('up-h|'.(optional($request->user())->id ?? $request->ip())),
         ]);
+        // EA-1 S-10: the last unthrottled routes. A copy is the costliest call (up to 600 slides); a signed picture URL is
+        // fetched once per picture on screen, so its limit is generous.
+        RateLimiter::for('press-copy', fn (Request $request): Limit => Limit::perMinute(12)->by('copy|'.(optional($request->user())->id ?? $request->ip())));
+        RateLimiter::for('press-asset-file', fn (Request $request): Limit => Limit::perMinute(3000)->by('afile|'.(optional($request->user())->id ?? $request->ip())));
         RateLimiter::for('press-export-status', fn (Request $request): Limit => Limit::perMinute(150)->by('xs|'.(optional($request->user())->id ?? $request->ip())));
 
         // Dot.Press document traffic is limited per person and deck, so one busy deck cannot starve another.
