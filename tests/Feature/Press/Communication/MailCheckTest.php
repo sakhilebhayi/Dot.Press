@@ -52,6 +52,30 @@ class MailCheckTest extends TestCase
         $this->artisan('press:mail-check')->assertExitCode(0);
     }
 
+    public function test_strict_applies_the_production_rules_outside_production(): void
+    {
+        $this->app['env'] = 'local';
+        config(['mail.default' => 'log', 'mail.from.address' => 'no-reply@infodot.co.za']);
+
+        $this->artisan('press:mail-check --strict')
+            ->expectsOutputToContain('strict: production rules')
+            ->expectsOutputToContain('Problem: the log mailer delivers nothing')
+            ->assertExitCode(1);
+
+        config(['mail.default' => 'smtp', 'mail.from.address' => 'hello@example.com']);
+        $this->artisan('press:mail-check --strict')->assertExitCode(1);
+
+        config(['mail.default' => 'smtp', 'mail.from.address' => 'no-reply@infodot.co.za']);
+        $this->artisan('press:mail-check --strict')->assertExitCode(0);
+    }
+
+    public function test_the_deploy_runs_the_check_strictly_and_as_a_warning(): void
+    {
+        $deploy = (string) file_get_contents(base_path('.github/workflows/deploy.yml'));
+
+        $this->assertMatchesRegularExpression('/press:mail-check --strict \|\| echo "::warning::/', $deploy);
+    }
+
     /**
      * @param  array<string, string>  $env
      * @return array<string, mixed>

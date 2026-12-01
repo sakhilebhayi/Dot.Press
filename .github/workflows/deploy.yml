@@ -427,8 +427,9 @@ jobs:
           $PHP artisan event:clear
           $PHP artisan config:cache
           # EA-4 E-01: say plainly when mail cannot reach anyone (log/array mailer, example.com sender). A warning until the
-          # owner has set the host's MAIL_* settings; then it should become fatal.
-          $PHP artisan press:mail-check || echo "::warning::Mail is not deliverable on this host (log/array mailer or an example.com sender). Set MAIL_MAILER=smtp, the MAIL_* settings and MAIL_FROM_ADDRESS=no-reply@infodot.co.za in the host .env."
+          # owner has set the host's MAIL_* settings; then it should become fatal. --strict (EA-8 R2-06): the host .env says
+          # APP_ENV=local, so the production rules are asked for explicitly instead of read from APP_ENV.
+          $PHP artisan press:mail-check --strict || echo "::warning::Mail is not deliverable on this host (log/array mailer or an example.com sender). Set MAIL_MAILER=smtp, the MAIL_* settings and MAIL_FROM_ADDRESS=no-reply@infodot.co.za in the host .env."
           $PHP artisan route:cache
           $PHP artisan view:cache
           $PHP artisan event:cache

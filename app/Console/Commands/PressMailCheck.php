@@ -6,12 +6,13 @@ use Illuminate\Console\Command;
 
 /**
  * EA-4 E-01: says which mailer and sender domain are in effect, and fails in production when mail would never leave the
- * host (the log or array mailer) or would go out from an example.com address. Read only: it sends nothing and prints no
+ * host (the log or array mailer) or would go out from an example.com address. `--strict` (EA-8 R2-06) applies the
+ * production rules whatever APP_ENV says: the live host is recorded with APP_ENV=local, so the deploy decides. Read only: it sends nothing and prints no
  * credentials, only the mailer name and the sender's domain.
  */
 class PressMailCheck extends Command
 {
-    protected $signature = 'press:mail-check';
+    protected $signature = 'press:mail-check {--strict : Apply the production rules whatever APP_ENV says}';
 
     protected $description = 'Report the effective mailer and sender domain; fail in production if mail cannot be delivered.';
 
@@ -25,9 +26,9 @@ class PressMailCheck extends Command
         $address = (string) config('mail.from.address');
         $domain = mb_strtolower(str_contains($address, '@') ? substr($address, (int) strrpos($address, '@') + 1) : '');
         $name = (string) config('mail.from.name');
-        $production = app()->environment('production');
+        $production = app()->environment('production') || (bool) $this->option('strict');
 
-        $this->line('Environment: '.app()->environment());
+        $this->line('Environment: '.app()->environment().($this->option('strict') ? ' (strict: production rules)' : ''));
         $this->line("Mailer: {$mailer} (transport {$transport})");
         $this->line('Sender domain: '.($domain !== '' ? $domain : '(none)'));
         $this->line("Sender name: {$name}");
