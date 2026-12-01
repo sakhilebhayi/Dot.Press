@@ -41,7 +41,9 @@ return [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
             'url' => env('MAIL_URL'),
-            'host' => env('MAIL_HOST', '127.0.0.1'),
+            // EA-8 R3-06: no silent 127.0.0.1 fallback. A host with no MAIL_HOST (or MAIL_URL) has no mail server, and
+            // press:mail-check says so instead of reporting the framework's placeholder as deliverable.
+            'host' => env('MAIL_HOST', ''),
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
@@ -113,6 +115,13 @@ return [
     // EA-4 E-01: the fleet sender, as on the other Dot platforms. Never example.com, never "Laravel": a name left at the
     // framework default (or copied from an unfinished APP_NAME) falls back to Dot.Press. `php artisan press:mail-check`
     // reports what is in effect and fails in production on a log/array mailer or an example.com sender.
+    // EA-8 R3-06: press:mail-check fails on a sender outside these domains (comma-separated). The fleet sends from
+    // infodot.co.za; set MAIL_ALLOWED_SENDER_DOMAINS to allow a custom domain whose SPF/DKIM is in place.
+    'allowed_sender_domains' => array_values(array_filter(array_map(
+        fn (string $domain): string => mb_strtolower(trim($domain)),
+        explode(',', (string) (env('MAIL_ALLOWED_SENDER_DOMAINS') ?: 'infodot.co.za')),
+    ))),
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS') ?: 'no-reply@infodot.co.za',
         'name' => in_array(trim((string) env('MAIL_FROM_NAME')), ['', 'Laravel', '${APP_NAME}'], true) ? 'Dot.Press' : env('MAIL_FROM_NAME'),

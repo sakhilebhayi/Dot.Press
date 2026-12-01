@@ -54,10 +54,17 @@ then `php artisan config:cache`. The sender falls back to `no-reply@infodot.co.z
 Check it with the read-only command:
 
 ```
-php artisan press:mail-check
+php artisan press:mail-check --strict
 ```
 
-It prints the environment, the mailer, the sender's domain and name (no credentials) and sends nothing. In production it exits 1 when the mailer is `log` or `array` or the sender domain is `example.com`; elsewhere it only warns. Run it after any `.env` change and in the deploy's settings check.
+It prints the environment, the mailer, the sender's domain and name, whether an SMTP host is set and the port (no credentials, no server names) and sends nothing. In production, or anywhere with `--strict`, it exits 1 when:
+
+- the mailer is `log` or `array`;
+- an `smtp` mailer has no `MAIL_HOST` or `MAIL_PORT` (and no `MAIL_URL`), or is still on the `127.0.0.1:2525` placeholder. There is no silent local fallback any more: an unset `MAIL_HOST` is empty;
+- a `failover` or `roundrobin` chain has no leg that can deliver (only `log`/`array` legs, or smtp legs as above). A configured smtp leg followed by `log` passes;
+- the sender domain is `example.com`, or is not in `MAIL_ALLOWED_SENDER_DOMAINS` (comma-separated, default `infodot.co.za`; add a custom domain only once its SPF and DKIM are in place).
+
+Without `--strict` and outside production it only warns. The host `.env` says `APP_ENV=local`, so the deploy runs it with `--strict` (EA-8 R2-06); until the owner sets the host's `MAIL_*` a failure is a `::warning::`, not fatal. Run it after any `.env` change.
 
 Mail and notifications run on the database queue (`default`), worked by the `queue:work` cron line every minute, so a mention or invitation arrives within about a minute and an SMTP failure never fails the page that caused it. `DB_QUEUE_RETRY_AFTER` defaults to 360 s, above the longest job timeout (exports, 280 s); keep it above `press_export.job_timeout` if that is ever raised.
 
