@@ -288,7 +288,7 @@ class PressBench extends Command
      * One request through the HTTP kernel.
      *
      * @param  array<string, mixed>|null  $json
-     * @return array{status: int, ms: float, bytes: int, gz: int, queries: int, sql_ms: float, peak_mb: float, nplus1: list<string>, body: string, request_bytes: int}
+     * @return array{status: int, ms: float, bytes: int, gz: int, queries: int, sql_ms: float, peak_mb: float, nplus1: list<string>, body: string, request_bytes: int, lock_ms: float, lock_count: int, lock_max_ms: float}
      */
     private function hit(string $method, string $uri, ?array $json = null, bool $inertia = false, ?User $as = null, bool $gzip = false): array
     {
