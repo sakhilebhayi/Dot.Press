@@ -199,7 +199,8 @@ class VersionService
         }
         $prepared = $prepared !== null && $prepared->matches($deck) ? $prepared : null;
         $last = DeckVersion::query()->where('deck_id', $deck->id)->orderByDesc('id')->first(['id', 'hash']);
-        if ($last !== null && $last->hash === ($prepared?->hash ?? DeckHash::current($deck))) {
+        $hash = $prepared !== null ? $prepared->hash : DeckHash::current($deck);
+        if ($last !== null && $last->hash === $hash) {
             return null; // the newest version already is this deck
         }
 

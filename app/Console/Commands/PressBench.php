@@ -307,7 +307,7 @@ class PressBench extends Command
         $request->setUserResolver(fn () => $as ?? $this->user);
 
         $this->queries = [];
-        $this->lockSpans = [];
+        $this->takeLockSpans();
         gc_collect_cycles();
         memory_reset_peak_usage();
         $before = memory_get_usage();
@@ -330,7 +330,7 @@ class PressBench extends Command
         $peak = (memory_get_peak_usage() - $before) / 1048576;
         $body = $streamed ? '' : (string) $response->getContent();
         $queries = $this->queries;
-        $spans = $this->lockSpans;
+        $spans = $this->takeLockSpans();
         $kernel->terminate($request, $response);
 
         $patterns = [];
@@ -352,6 +352,19 @@ class PressBench extends Command
             'request_bytes' => $content === null ? 0 : strlen($content),
             'lock_ms' => array_sum($spans), 'lock_max_ms' => $spans === [] ? 0.0 : max($spans),
         ];
+    }
+
+    /**
+     * The write-lock spans recorded since the last call (the transaction listeners append to them), and a fresh start.
+     *
+     * @return list<float>
+     */
+    private function takeLockSpans(): array
+    {
+        $spans = $this->lockSpans;
+        $this->lockSpans = [];
+
+        return $spans;
     }
 
     /**

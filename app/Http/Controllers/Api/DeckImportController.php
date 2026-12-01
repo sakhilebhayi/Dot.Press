@@ -35,7 +35,7 @@ class DeckImportController extends Controller
         $team = $request->user()->currentTeam;
         if ($team !== null) {
             try {
-                StorageQuota::assertRoomFor((int) $team->id, null, (int) $file->getSize());
+                StorageQuota::assertRoomFor((int) $team->getKey(), null, (int) $file->getSize());
             } catch (AssetRejected $e) {
                 throw ValidationException::withMessages(['file' => $e->getMessage()]);
             }
