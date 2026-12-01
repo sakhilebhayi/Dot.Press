@@ -6,6 +6,8 @@ use App\Models\Deck;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Press\ActivityRecorder;
+use App\Services\Press\DocumentSanitizer;
+use App\Services\Press\InvalidDocument;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use RuntimeException;
@@ -44,31 +46,64 @@ final class ImportedDeckBuilder
             if ($title === '' || $title === 'Imported presentation') {
                 $title = $fileName !== null && $fileName !== '' ? self::titleFromFile($fileName) : 'Imported presentation';
             }
+            // Deck- and slide-level fields go through the same document rules as every other write path (EA-1 X-10):
+            // the renderers re-validate them too, but the stored document must never hold raw PPTX strings.
+            $san = new DocumentSanitizer;
+            $theme = null;
+            if (isset($d['theme'])) {
+                try {
+                    $theme = $san->theme($d['theme']);
+                } catch (InvalidDocument) {
+                    $theme = DocumentSanitizer::defaultTheme();
+                    $report[] = ['slide' => null, 'element' => null, 'kind' => 'unsupported', 'message' => 'The theme could not be read safely, so the default theme is used.'];
+                }
+            }
+            $sections = [];
+            foreach (is_array($d['sections'] ?? null) ? $d['sections'] : [] as $section) {
+                try {
+                    $sections[] = $san->section($section);
+                } catch (InvalidDocument) {
+                    // An unusable name (empty, control characters) keeps the section under a plain one; a section whose
+                    // id breaks the rules is left out and its slides stay, unsectioned.
+                    try {
+                        $sections[] = $san->section(['id' => $section['id'] ?? null, 'title' => 'Section '.(count($sections) + 1)]);
+                    } catch (InvalidDocument) {
+                    }
+                }
+            }
+            $sectionIds = array_column($sections, 'id');
             $deck = Deck::create([
                 'project_id' => $project->id,
                 'user_id' => $user->id,
                 'title' => mb_substr($title, 0, 255),
-                'theme' => $d['theme'] ?? null,
+                'theme' => $theme,
                 'sort_order' => (int) ($project->decks()->max('sort_order') ?? -1) + 1,
                 'w' => (int) ($d['w'] ?? 1920),
                 'h' => (int) ($d['h'] ?? 1080),
                 'status' => 'draft',
                 'visibility' => 'private',
                 'rev' => 0,
-                'sections' => $d['sections'] ?? [],
+                'sections' => $sections,
             ]);
             $ids = [];
             $slideModels = [];
             foreach ($result->slides as $i => $s) {
-                $slide = $deck->slides()->create([
-                    'title' => mb_substr((string) ($s['title'] ?? 'Slide '.($i + 1)), 0, 255),
-                    'notes' => $s['notes'] !== '' ? $s['notes'] : null,
-                    'layout' => 'blank',
-                    'sort_order' => $i,
-                    'els' => [],
+                $fields = $san->slideFieldsLenient(array_filter([
+                    'notes' => ($s['notes'] ?? '') !== '' ? $s['notes'] : null,
                     'bg' => $s['bg'] ?? null,
                     'transition' => $s['transition'] ?? null,
                     'section_id' => $s['section_id'] ?? null,
+                ], fn ($value) => $value !== null));
+                $sectionId = $fields['section_id'] ?? null;
+                $slide = $deck->slides()->create([
+                    'title' => mb_substr((string) ($s['title'] ?? 'Slide '.($i + 1)), 0, 255),
+                    'notes' => ($fields['notes'] ?? '') !== '' ? $fields['notes'] : null,
+                    'layout' => 'blank',
+                    'sort_order' => $i,
+                    'els' => [],
+                    'bg' => $fields['bg'] ?? null,
+                    'transition' => $fields['transition'] ?? null,
+                    'section_id' => in_array($sectionId, $sectionIds, true) ? $sectionId : null,
                     'hidden' => (bool) ($s['hidden'] ?? false),
                 ]);
                 $ids[(string) $s['id']] = (string) $slide->id;
