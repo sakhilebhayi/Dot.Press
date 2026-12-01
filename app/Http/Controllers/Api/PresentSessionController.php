@@ -108,7 +108,7 @@ class PresentSessionController extends Controller
     {
         $session = $this->liveSession($token);
 
-        return JsonStream::response($request, PresentPayload::chunks($this->deckOf($session), notes: false, blankHidden: true, includeHidden: true, expires: $this->expiresAt($session)));
+        return JsonStream::response($request, PresentPayload::chunks($this->deckOf($session), notes: false, blankHidden: true, includeHidden: true, expires: $this->expiresAt($session), bind: ['ls' => $session->token]));
     }
 
     // ---- sessions (signed-in, API) ---------------------------------------------------------------------------
@@ -215,7 +215,7 @@ class PresentSessionController extends Controller
         return Inertia::render('Press/Audience', [
             'deck' => PresentPayload::deckHeader($deck),
             'slides' => $slides,
-            'assets' => PresentPayload::assetMap($deck, $slides, $expires),
+            'assets' => PresentPayload::assetMap($deck, $slides, $expires, ['ls' => $session->token]),
             'follow' => ['token' => $session->token],
             'channelKey' => null,
         ]);
@@ -302,6 +302,12 @@ class PresentSessionController extends Controller
     /** A signed asset URL (see PresentPayload::assetMap). No session, no cookie: the signature is the permission. */
     public function asset(Request $request, int $asset): SymfonyResponse
     {
+        // A live session's picture links die with the session (EA-1 S-09); `ls` is covered by the signature.
+        if ($request->has('ls')) {
+            $live = PresentSession::where('token', (string) $request->query('ls'))->first();
+            abort_unless($live !== null && $this->isLive($live), 410);
+        }
+
         $asset = Asset::withoutGlobalScopes()->findOrFail($asset);
         $variant = (string) $request->query('v', 'web');
         $path = match ($variant) {
