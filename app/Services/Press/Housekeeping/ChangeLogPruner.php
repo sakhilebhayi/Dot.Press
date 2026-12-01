@@ -25,7 +25,9 @@ final class ChangeLogPruner
         $cutoff = now()->subDays(max(1, $days));
         $deleted = 0;
 
-        $deckIds = DeckChange::query()->where('created_at', '<', $cutoff)->distinct()->pluck('deck_id');
+        // EA-8 R2-10: answered from deck_changes(created_at, deck_id) alone. The unary + keeps SQLite's planner from
+        // choosing the (deck_id, id) index to avoid a sort, which reads the whole log instead of the old rows.
+        $deckIds = DeckChange::query()->where('created_at', '<', $cutoff)->selectRaw('+deck_id as deck_id')->distinct()->pluck('deck_id');
 
         foreach ($deckIds as $deckId) {
             $newestOld = DeckChange::query()->where('deck_id', $deckId)->where('created_at', '<', $cutoff)->max('id');
