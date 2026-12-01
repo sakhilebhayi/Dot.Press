@@ -1,14 +1,24 @@
 name: Server Logs
 
-# Read-only: tail the newest Laravel log so failures are diagnosable without
-# shell access. Fixed command on purpose -- this workflow must never become a
-# general remote shell.
+# Read-only: a REDACTED summary of the newest Laravel log, so failures are
+# diagnosable without shell access. Fixed command on purpose -- this workflow
+# must never become a general remote shell.
+#
+# This repository is public and so is every run's log (EA-2, finding O-04).
+# Raw log lines carry e-mail addresses, IP addresses, signed links, SQL values
+# and stack traces, so they are NEVER printed: scripts/ops/redact-log.php
+# prints only counts per level and, for the newest ERROR/CRITICAL entries, the
+# time, level, exception class and a redacted, capped first line of the
+# message. To read the full log, use SSH or cPanel's file manager.
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   logs:
-    name: Tail latest Laravel log
+    name: Redacted summary of the latest Laravel log
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -45,7 +55,7 @@ jobs:
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
           echo "App directory: ${APP#/home/}"
 
-      - name: Tail log
+      - name: Redacted log summary
         run: |
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
               "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
@@ -58,6 +68,11 @@ jobs:
             echo "No log files in storage/logs."
             exit 0
           fi
-          echo "== $latest (last 120 lines)"
-          tail -120 "$latest"
+          # Only the committed redaction script may read the log. If this release
+          # does not have it yet, print nothing rather than raw lines.
+          if [ ! -f scripts/ops/redact-log.php ]; then
+            echo "scripts/ops/redact-log.php is not on the host yet (deploy first). Raw log lines are never printed."
+            exit 0
+          fi
+          php scripts/ops/redact-log.php "$latest" --entries=20
           LOGS
