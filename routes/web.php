@@ -7,6 +7,7 @@ use App\Http\Controllers\DeckPageController;
 use App\Http\Controllers\DependencyPatchController;
 use App\Http\Controllers\EntitlementController;
 use App\Http\Controllers\GuardianHealthController;
+use App\Http\Controllers\PersonalDataExportController;
 use App\Http\Controllers\PrintController;
 use App\Http\Controllers\SchedulerProbeController;
 use App\Http\Controllers\SharedDeckController;
@@ -110,6 +111,9 @@ Route::middleware([
     Route::get('/decks/{deck}/audience', [PresentSessionController::class, 'audienceWindow'])->name('press.audience');
     // The slides of a big deck, streamed, for the player pages that cannot carry them in the HTML (DeferredPage).
     Route::get('/decks/{deck}/slides-payload', [PresentSessionController::class, 'payload'])->whereNumber('deck')->middleware('throttle:press-read')->name('press.payload');
+
+    // EA-2 (D-03): the signed-in person's own records as a JSON download, from the profile page.
+    Route::get('/user/my-data', PersonalDataExportController::class)->middleware('throttle:5,60,press-my-data')->name('profile.my-data');
 
     // R-40 print view: all slides, one per page, for the browser's Save as PDF.
     Route::get('/decks/{deck}/print', [PrintController::class, 'show'])->whereNumber('deck')->name('press.print');
