@@ -22,10 +22,18 @@ use Throwable;
  * the host may have no sqlite3 binary) and only then renamed into place, so
  * a damaged copy never replaces or prunes a good one. Copies are named by
  * date and time, so two deploys on one day keep two copies.
+ *
+ * EA-8 (R2-08): without the SQLite3 extension the copy is made with
+ * `VACUUM INTO` through PDO, never by copying the file: a plain file copy
+ * misses committed transactions still in the -wal file. VACUUM INTO reads
+ * through SQLite itself (WAL included) inside one read transaction, so the
+ * copy is consistent and takes no write lock. `--vacuum` forces that path.
  */
 class BackupSqliteDatabase extends Command
 {
-    protected $signature = 'press:backup-database {--keep=14 : How many dated copies to keep}';
+    protected $signature = 'press:backup-database
+        {--keep=14 : How many dated copies to keep}
+        {--vacuum : Copy with VACUUM INTO through PDO even when the SQLite3 extension is available}';
 
     protected $description = 'Copy the SQLite database to storage/backups with the SQLite online backup API, keeping the newest N copies.';
 
@@ -59,7 +67,7 @@ class BackupSqliteDatabase extends Command
 
         DB::connection('sqlite')->getPdo();
 
-        if (class_exists(SQLite3::class)) {
+        if (class_exists(SQLite3::class) && ! $this->option('vacuum')) {
             $from = new SQLite3($source, SQLITE3_OPEN_READONLY);
             $to = new SQLite3($partial);
             $copied = $from->backup($to);
@@ -72,9 +80,9 @@ class BackupSqliteDatabase extends Command
 
                 return self::FAILURE;
             }
-        } elseif (! copy($source, $partial)) {
+        } elseif (($vacuumError = self::vacuumInto($source, $partial)) !== null) {
             @unlink($partial);
-            $this->error("Could not copy {$source} to {$partial}.");
+            $this->error("VACUUM INTO could not copy {$source}: ".mb_substr($vacuumError, 0, 500));
 
             return self::FAILURE;
         }
@@ -100,6 +108,25 @@ class BackupSqliteDatabase extends Command
         $this->info('Backup written to '.$target.' ('.number_format((float) filesize($target)).' bytes, integrity_check ok)');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A consistent copy of a live SQLite file, WAL included, through PDO alone. Returns null on success, else why not.
+     */
+    public static function vacuumInto(string $source, string $target): ?string
+    {
+        try {
+            $pdo = new PDO('sqlite:'.$source, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo->exec('PRAGMA busy_timeout = 5000');
+            $statement = $pdo->prepare('VACUUM INTO ?');
+            $statement->execute([$target]);
+            $statement = null;
+            $pdo = null;
+
+            return is_file($target) ? null : 'no file was written';
+        } catch (Throwable $e) {
+            return $e->getMessage();
+        }
     }
 
     /** The result of PRAGMA integrity_check on a SQLite file: "ok", or the problems it found (or why it could not run). */

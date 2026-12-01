@@ -30,8 +30,10 @@ SQLite, one file (`database/database.sqlite`), on the host as locally; there is 
 
 ## Safety nets
 
-- A rollback copy of the app folder (without `vendor/`, `node_modules/`, logs and the build) is written to `~/dot-press-<mode>-<time>.tgz`; the newest three are kept. To restore: stop writes, `tar xzf` it over the app folder, `php artisan up`.
-- A failure after maintenance mode starts **leaves the site down** and says so, with the copy's name. A failure before it says the site is untouched.
+- There are two restore points, each for one thing (EA-8 R2-03):
+  - **Files:** a code rollback copy of the app folder is written to `~/dot-press-<mode>-<time>.tgz`; the newest three are kept. It leaves out `vendor/`, `node_modules/`, logs, the build, **the SQLite file and its `-wal`/`-shm`** (read while the site is still up, they could be torn), **`storage/backups/`** (already on the host) and **`storage/app/`** (uploads: untracked files that `git reset --hard` never touches). To restore the files: `tar xzf` it over the app folder, then `php artisan up`.
+  - **Database:** the integrity-checked `storage/backups/press-YYYY-MM-DD-HHMMSS.sqlite` that `press:backup-database` writes in maintenance mode before the code or schema changes (every `confirm=deploy`, and a takeover run with `migrate=migrate`). Use it only when the schema or data must go back: keep the site in maintenance mode, delete `database/database.sqlite-wal` and `database/database.sqlite-shm`, copy the chosen file over `database/database.sqlite`, then `php artisan up`. Never untar an old database over a newer one.
+- A failure after maintenance mode starts **leaves the site down** and says so; a failure before it says the site and database are untouched. Both messages name the two restore points: the tar and the newest `storage/backups/press-*.sqlite`. The success line names them too.
 - `APP_DEBUG` is forced to `false` on every run, because with it on any error prints a ~840 KB debug page to every visitor. `APP_ENV=local`, an `http://` `APP_URL` and settings this host cannot run (a `DB_CONNECTION` other than `sqlite`, `BROADCAST_CONNECTION` of `reverb`/`pusher`/`ably`, `QUEUE_CONNECTION` of `sync`/`redis`, `SESSION_DRIVER` or `CACHE_STORE` of `redis`) are reported as warnings, never changed. A stray `public/hot` (the Vite dev-server marker) is removed after the build swap.
 - Cron: one weekly scheduled command (the dependency-advisory scan) and one queued class. The deploy installs 2 lines through the same locked, verified crontab block as the other Dot apps, so the account's crontab grows by 2 the first time. Every deploy log prints `== crontab: 2 line(s) for # dot-press installed, M other line(s) preserved`; M must not shrink.
 - The smoke check requests `/`, `/login`, `/up`, the built CSS and a harmless `POST /up`, and fails the run if any is wrong, if a debug page is served, or if `/` or `/login` reference a Vite dev server (`:5173`, `@vite/client`).
@@ -52,10 +54,17 @@ then `php artisan config:cache`. The sender falls back to `no-reply@infodot.co.z
 Check it with the read-only command:
 
 ```
-php artisan press:mail-check
+php artisan press:mail-check --strict
 ```
 
-It prints the environment, the mailer, the sender's domain and name (no credentials) and sends nothing. In production it exits 1 when the mailer is `log` or `array` or the sender domain is `example.com`; elsewhere it only warns. Run it after any `.env` change and in the deploy's settings check.
+It prints the environment, the mailer, the sender's domain and name, whether an SMTP host is set and the port (no credentials, no server names) and sends nothing. In production, or anywhere with `--strict`, it exits 1 when:
+
+- the mailer is `log` or `array`;
+- an `smtp` mailer has no `MAIL_HOST` or `MAIL_PORT` (and no `MAIL_URL`), or is still on the `127.0.0.1:2525` placeholder. There is no silent local fallback any more: an unset `MAIL_HOST` is empty;
+- a `failover` or `roundrobin` chain has no leg that can deliver (only `log`/`array` legs, or smtp legs as above). A configured smtp leg followed by `log` passes;
+- the sender domain is `example.com`, or is not in `MAIL_ALLOWED_SENDER_DOMAINS` (comma-separated, default `infodot.co.za`; add a custom domain only once its SPF and DKIM are in place).
+
+Without `--strict` and outside production it only warns. The host `.env` says `APP_ENV=local`, so the deploy runs it with `--strict` (EA-8 R2-06); until the owner sets the host's `MAIL_*` a failure is a `::warning::`, not fatal. Run it after any `.env` change.
 
 Mail and notifications run on the database queue (`default`), worked by the `queue:work` cron line every minute, so a mention or invitation arrives within about a minute and an SMTP failure never fails the page that caused it. `DB_QUEUE_RETRY_AFTER` defaults to 360 s, above the longest job timeout (exports, 280 s); keep it above `press_export.job_timeout` if that is ever raised.
 
@@ -85,5 +94,5 @@ Checks in the report: database, cache, scheduler, error rate, queue backlog and 
 
 ### Nightly database backup
 
-`php artisan press:backup-database` copies the SQLite file to `storage/backups/press-YYYY-MM-DD-HHMMSS.sqlite` using SQLite's online backup API (consistent even while the app writes), checks the copy with `PRAGMA integrity_check` (through PHP, the host may have no `sqlite3` binary) before it replaces anything, and keeps the newest 14 copies (`--keep=N`). A copy that fails the check fails the command and is removed. Every `confirm=deploy` release runs it after maintenance mode starts and before the code or the schema changes; if it fails the release stops and the previous release is brought back up (EA-2). It is scheduled daily at 02:55 server time through the same `schedule:run` cron line (paused while `DOT_CRON_ESSENTIAL_ONLY` is on, the owner order of 2026-11-27, so the deploy copy is then the only regular one); the other Dot apps use 02:15 to 02:55, one minute-slot each. It does nothing on a non-SQLite database. The copy sits beside the live file on the same host, so it protects against a bad migration or deletion, not a lost host; copying it off the host is a separate step. To restore: stop writes, copy the chosen file over `database/database.sqlite`, start again. The release's rollback tarball also contains the SQLite file as of that deploy.
+`php artisan press:backup-database` copies the SQLite file to `storage/backups/press-YYYY-MM-DD-HHMMSS.sqlite` using SQLite's online backup API (consistent even while the app writes), checks the copy with `PRAGMA integrity_check` (through PHP, the host may have no `sqlite3` binary) before it replaces anything, and keeps the newest 14 copies (`--keep=N`). A copy that fails the check fails the command and is removed. Every `confirm=deploy` release runs it after maintenance mode starts and before the code or the schema changes; if it fails the release stops and the previous release is brought back up (EA-2). It is scheduled daily at 02:55 server time through the same `schedule:run` cron line (paused while `DOT_CRON_ESSENTIAL_ONLY` is on, the owner order of 2026-11-27, so the deploy copy is then the only regular one); the other Dot apps use 02:15 to 02:55, one minute-slot each. It does nothing on a non-SQLite database. The copy sits beside the live file on the same host, so it protects against a bad migration or deletion, not a lost host; copying it off the host is a separate step. To restore: stop writes, copy the chosen file over `database/database.sqlite`, start again. The release's code rollback tar does not contain the database (EA-8 R2-03); this copy is the database restore point.
 

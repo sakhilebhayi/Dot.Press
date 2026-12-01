@@ -95,6 +95,60 @@ class BackupSqliteDatabaseTest extends TestCase
         $this->assertSame(['press-2020-01-01.sqlite', 'press-2020-01-02.sqlite', 'press-2020-01-03.sqlite'], $left);
     }
 
+    /**
+     * EA-8 (R2-08): the path used without the SQLite3 extension must include committed rows that are still only in
+     * the -wal file. A plain file copy (the old fallback) loses them; VACUUM INTO does not.
+     */
+    public function test_the_fallback_copy_includes_rows_still_in_the_wal(): void
+    {
+        $dir = sys_get_temp_dir().'/press-backup-'.uniqid();
+        mkdir($dir.'/backups', 0777, true);
+        $db = $dir.'/database.sqlite';
+
+        $writer = new \PDO('sqlite:'.$db);
+        $writer->exec('PRAGMA journal_mode = WAL');
+        $writer->exec('PRAGMA wal_autocheckpoint = 0');
+        $writer->exec('create table t (id integer primary key, name text)');
+        $writer->exec('PRAGMA wal_checkpoint(TRUNCATE)');
+        for ($i = 0; $i < 20; $i++) {
+            $writer->exec("insert into t (name) values ('wal{$i}')");
+        }
+        $this->assertGreaterThan(0, (int) @filesize($db.'-wal'), 'the rows are only in the WAL');
+
+        // What the old fallback did: the main file alone has the table but none of the rows.
+        copy($db, $dir.'/plain-copy.sqlite');
+        $plain = new \PDO('sqlite:'.$dir.'/plain-copy.sqlite');
+        $this->assertSame(0, (int) $plain->query('select count(*) from t')->fetchColumn());
+        $plain = null;
+
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', $db);
+        $this->app->useStoragePath($dir);
+
+        $this->artisan('press:backup-database', ['--vacuum' => true])
+            ->expectsOutputToContain('integrity_check ok')
+            ->assertSuccessful();
+
+        $copies = glob($dir.'/backups/press-*.sqlite') ?: [];
+        $this->assertCount(1, $copies);
+        $this->assertSame([], glob($dir.'/backups/*.partial') ?: []);
+        $copy = new \PDO('sqlite:'.$copies[0]);
+        $this->assertSame(20, (int) $copy->query('select count(*) from t')->fetchColumn());
+        $copy = null;
+        $writer = null;
+    }
+
+    public function test_a_failed_vacuum_into_fails_the_command_and_leaves_nothing(): void
+    {
+        $file = sys_get_temp_dir().'/press-not-a-db-'.uniqid().'.sqlite';
+        file_put_contents($file, str_repeat('not sqlite ', 200));
+        $target = $file.'.copy';
+
+        $this->assertNotNull(BackupSqliteDatabase::vacuumInto($file, $target));
+        $this->assertFileDoesNotExist($target);
+        @unlink($file);
+    }
+
     public function test_the_integrity_check_reads_ok_for_a_sound_file(): void
     {
         $file = sys_get_temp_dir().'/press-sound-'.uniqid().'.sqlite';

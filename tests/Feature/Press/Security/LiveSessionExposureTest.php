@@ -46,11 +46,13 @@ class LiveSessionExposureTest extends AccessTestCase
 
     public function test_the_link_dies_when_the_presenter_leaves_the_team(): void
     {
-        $s = $this->start($this->viewer);
+        // EA-8 R1-03: a teammate needs editor rights to publish a live link; this one did not create the deck.
+        $teammate = $this->member('editor', 'Ted Teammate');
+        $s = $this->start($teammate);
         $this->guest();
         $this->getJson('/live/'.$s['token'].'/state')->assertOk();
 
-        $this->team->users()->detach($this->viewer->id);
+        $this->team->users()->detach($teammate->id);
         $this->guest();
 
         $this->get('/live/'.$s['token'])->assertNotFound();
@@ -61,7 +63,7 @@ class LiveSessionExposureTest extends AccessTestCase
 
     public function test_the_link_dies_when_the_deck_is_archived_or_made_private_to_others(): void
     {
-        $s = $this->start($this->viewer);
+        $s = $this->start($this->member('editor', 'Ted Teammate'));
         $this->guest();
         $this->getJson('/live/'.$s['token'].'/state')->assertOk();
 

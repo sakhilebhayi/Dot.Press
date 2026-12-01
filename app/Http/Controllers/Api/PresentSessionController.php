@@ -116,7 +116,7 @@ class PresentSessionController extends Controller
     public function store(Request $request, Deck $deck): JsonResponse
     {
         $this->authorize('view', $deck);
-        abort_unless(self::mayBroadcast($request->user(), $deck), 403, 'Only the owner of this deck can start a public live link for it.');
+        abort_unless(self::mayBroadcast($request->user(), $deck), 403, 'Only the owner or an editor of this deck can start a public live link for it.');
 
         $data = $request->validate([
             'slide_index' => ['nullable', 'integer', 'min:0', 'max:5000'],
@@ -456,9 +456,9 @@ class PresentSessionController extends Controller
 
     /**
      * A live link is public: anyone holding it follows the deck without signing in. So it may only be made by someone
-     * whose own sharing choice it would be (EA-1 S-03): the deck's owner, or a member of the deck's team on a deck the
-     * team can already see. A person given a deck by name, or a private deck, can still present from the signed-in
-     * presenter pages, just not publish it.
+     * whose own sharing choice it would be (EA-1 S-03, EA-8 R1-03): the deck's owner, or a member of the deck's team
+     * with editor rights on a deck the team can already see. A read-only teammate, a person given a deck by name, or
+     * anyone but the owner of a private deck can still present from the signed-in presenter pages, just not publish it.
      */
     public static function mayBroadcast(User $user, Deck $deck): bool
     {
@@ -472,7 +472,10 @@ class PresentSessionController extends Controller
 
         $team = DeckAccess::teamOf($deck);
 
-        return $deck->visibility !== 'private' && $team !== null && DeckAccess::teamRoleKey($user, $team) !== null;
+        return $deck->visibility !== 'private'
+            && $team !== null
+            && DeckAccess::teamRoleKey($user, $team) !== null
+            && DeckAccess::can($user, $deck, 'update');
     }
 
     private function ownSession(Request $request, string $token): PresentSession

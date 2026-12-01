@@ -107,13 +107,24 @@ class PresentSessionTest extends TestCase
         $this->putJson('/api/present-sessions/'.str_repeat('a', 40), ['slide_index' => 0, 'step' => 0])->assertUnauthorized();
     }
 
-    public function test_a_teammate_with_read_access_may_present_a_shared_deck(): void
+    public function test_a_teammate_with_read_access_presents_but_cannot_start_a_public_live_link(): void
     {
         $viewer = User::factory()->create();
         $this->owner->currentTeam->users()->attach($viewer, ['role' => 'viewer']);
         $viewer->switchTeam($this->owner->currentTeam);
 
-        $this->start($viewer)['token'];
+        $this->actingAs($viewer)->postJson('/api/decks/'.$this->deck->id.'/present-sessions')->assertForbidden();
+        $this->assertSame(0, PresentSession::count());
+        $this->actingAs($viewer)->get('/decks/'.$this->deck->id.'/presenter')->assertOk();
+    }
+
+    public function test_a_teammate_with_editor_rights_may_start_a_live_link(): void
+    {
+        $editor = User::factory()->create();
+        $this->owner->currentTeam->users()->attach($editor, ['role' => 'editor']);
+        $editor->switchTeam($this->owner->currentTeam);
+
+        $this->start($editor)['token'];
         $this->assertSame(1, PresentSession::count());
     }
 

@@ -237,9 +237,16 @@ class DeckController extends Controller
         return response()->json($this->detail($deck->fresh(), $request->user()->id));
     }
 
+    /**
+     * The copy belongs to the person who makes it. For a private deck that would let a read-only holder take an owned
+     * copy they could then share or broadcast (EA-8 R1-04), so a private deck needs editor rights to be duplicated.
+     */
     public function duplicate(Request $request, Deck $deck, DeckCloner $cloner): JsonResponse
     {
         $this->authorize('view', $deck);
+        if ($deck->visibility === 'private') {
+            $this->authorize('update', $deck);
+        }
         $this->authorize('create', [Deck::class, $deck->project]);
 
         $copy = $cloner->duplicate($deck, $request->user());

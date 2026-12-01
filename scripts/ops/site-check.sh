@@ -30,11 +30,20 @@ code() { curl -s -A "$UA" --max-time 30 -o "${2:-/dev/null}" -w '%{http_code}' "
 
 # ---- 1. is this client talking to the app at all?
 CONTROL="$SITE_URL/release-check-$(date +%s)-$RANDOM$RANDOM"
-CTRL=$(code "$CONTROL")
-if [ "$CTRL" != "404" ]; then
-  echo "::warning::$CONTROL answered ${CTRL:-no response}, not the app's 404: this client is being served challenge pages, so its checks are inconclusive."
-  exit 2
-fi
+CTRL=$(code "$CONTROL" "$WORK/control")
+# EA-8 R2-01: only a challenge counts as inconclusive. No answer, a server error or a maintenance page is a broken site,
+# and a page that is the app's own (its markup) answering anything but 404 is the app misbehaving: both fail.
+case "$CTRL" in
+  404) ;;
+  000|'') echo "::error::$SITE_URL did not answer at all (no connection or timeout)."; exit 1 ;;
+  5*) echo "::error::$CONTROL answered $CTRL: the site is failing or still in maintenance mode."; exit 1 ;;
+  *)
+    if grep -qE 'data-page="|class="dot-roboto"|Application up' "$WORK/control"; then
+      echo "::error::$CONTROL answered $CTRL with the app's own page instead of its 404."; exit 1
+    fi
+    echo "::warning::$CONTROL answered $CTRL with a page that is not the app's (a bot challenge): this client's checks are inconclusive."
+    exit 2 ;;
+esac
 echo "404 for a path that cannot exist: the app itself is answering"
 
 # ---- 2. pages, with the app's own content

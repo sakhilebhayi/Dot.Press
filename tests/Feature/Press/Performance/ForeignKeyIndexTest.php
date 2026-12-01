@@ -47,6 +47,14 @@ class ForeignKeyIndexTest extends TestCase
         $plan = collect(DB::select('explain query plan select sum(size) from assets where project_id in (select id from projects where team_id = 1)'))
             ->pluck('detail')->implode("\n");
 
-        $this->assertStringContainsString('COVERING INDEX assets_project_id_size_index', $plan);
+        $this->assertStringContainsString('COVERING INDEX ea5_assets_project_id_size_index', $plan);
+
+        // EA-8 R2-04: the per-owner sum, as StorageQuota::usedBytes builds it, reads indexes only.
+        $sql = DB::table('assets')->whereIn('project_id', DB::table('projects')->select('id')->whereIn('team_id',
+            DB::table('teams')->select('id')->whereIn('user_id', DB::table('teams')->select('user_id')->where('id', 1))));
+        $plan = collect(DB::select('explain query plan '.$sql->selectRaw('sum(size)')->toSql(), $sql->getBindings()))->pluck('detail')->implode("\n");
+        $this->assertStringContainsString('COVERING INDEX ea5_assets_project_id_size_index', $plan);
+        $this->assertStringNotContainsString('SCAN assets', $plan);
+        $this->assertStringNotContainsString('SCAN projects', $plan);
     }
 }

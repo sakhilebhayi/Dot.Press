@@ -6,6 +6,7 @@ use App\Console\Commands\PruneDeckChanges;
 use App\Models\DeckChange;
 use App\Models\DeckExport;
 use App\Services\Press\DocumentSanitizer;
+use App\Services\Press\Housekeeping\ChangeLogPruner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -63,13 +64,63 @@ class ResponseAndStorageTest extends TestCase
     public function test_the_indexes_migration_can_be_undone_and_run_again(): void
     {
         // R-54: the newest migrations are the package's dotsso tables and users.infodot_user_uuid; EA-5 added its index
-        // migration and EA-4 the users' email preferences after them, so the step is 6.
-        $this->artisan('migrate:rollback', ['--step' => 6])->assertSuccessful();
+        // migration, EA-4 the users' email preferences and EA-8 the change-log prune index after them, so the step is 7.
+        $this->artisan('migrate:rollback', ['--step' => 7])->assertSuccessful();
+        $this->assertFalse(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
+        $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_project_id_size_index'));
         $this->assertFalse(Schema::hasIndex('slides', 'slides_deck_order_index'));
         $this->assertFalse(Schema::hasColumn('decks', 'content_hash'));
         $this->artisan('migrate')->assertSuccessful();
         $this->assertTrue(Schema::hasIndex('slides', 'slides_deck_order_index'));
         $this->assertTrue(Schema::hasColumn('decks', 'preview_rev'));
+        $this->assertTrue(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
+    }
+
+    /** EA-8 R2-10: the prune's first query, the distinct decks with old rows, reads only the new index. */
+    public function test_the_change_log_prune_scan_uses_the_created_at_index(): void
+    {
+        $first = null;
+        DB::listen(function ($query) use (&$first): void {
+            $first ??= str_contains($query->sql, 'deck_changes') ? [$query->sql, $query->bindings] : null;
+        });
+        app(ChangeLogPruner::class)->prune(14);
+        $this->assertNotNull($first);
+        $this->assertStringContainsString('created_at', $first[0]);
+
+        $plan = collect(DB::select('explain query plan '.$first[0], $first[1]))->pluck('detail')->implode("\n");
+
+        $this->assertStringContainsString('COVERING INDEX ea8_deck_changes_created_at_deck_id_index', $plan);
+        $this->assertStringNotContainsString('SCAN deck_changes', $plan);
+    }
+
+    /**
+     * EA-8 R2-12: rolling back the EA-5 and EA-8 index migrations drops only the indexes they made. An index that was
+     * already there under the name Laravel would give it (made by hand) survives a rollback, and up() does not add a
+     * second index on the same columns.
+     */
+    public function test_index_migrations_never_drop_an_index_they_did_not_make(): void
+    {
+        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+        $this->assertFalse(Schema::hasIndex('assets', ['project_id', 'size']));
+        $this->assertFalse(Schema::hasIndex('deck_changes', ['created_at', 'deck_id']));
+
+        // made by hand before the migrations run
+        DB::statement('create index assets_project_id_size_index on assets (project_id, size)');
+        DB::statement('create index deck_changes_created_at_deck_id_index on deck_changes (created_at, deck_id)');
+
+        $this->artisan('migrate')->assertSuccessful();
+        $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_project_id_size_index'), 'no duplicate on the same columns');
+        $this->assertFalse(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
+        $this->assertTrue(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'));
+
+        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+        $this->assertTrue(Schema::hasIndex('assets', 'assets_project_id_size_index'), 'the hand-made index survives');
+        $this->assertTrue(Schema::hasIndex('deck_changes', 'deck_changes_created_at_deck_id_index'));
+        $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'), 'what EA-5 made is dropped');
+
+        DB::statement('drop index assets_project_id_size_index');
+        DB::statement('drop index deck_changes_created_at_deck_id_index');
+        $this->artisan('migrate')->assertSuccessful();
     }
 
     public function test_pruning_the_change_log_deletes_in_slices_and_leaves_a_tombstone(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Press\Privacy\FormerMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -106,6 +107,14 @@ class PublicPagesTest extends TestCase
         foreach (['InfoDot', 'link', 'local rules', '24 hours', '14 days', 'POPIA'] as $needle) {
             $this->assertStringContainsString($needle, $policy);
         }
+        // EA-8 (R1-08): central sign-in and the e-mail sync, the conditional model provider and its cross-border
+        // transfer, and what stays after deletion, in the words the code uses.
+        foreach (['OpenID Connect', 'Your email address follows InfoDot', 'Anthropic', 'Section 72 of POPIA', 'off by default', FormerMember::NAME, 'not encrypted'] as $needle) {
+            $this->assertStringContainsString($needle, $policy);
+        }
+        $this->assertStringNotContainsString('regular encrypted backups', $policy);
+        $this->assertStringContainsString("'provider' => env('AI_PROVIDER', 'mock')", (string) file_get_contents(config_path('ai.php')), 'the policy says the model is off by default');
+        $this->assertStringContainsString('api.anthropic.com', (string) file_get_contents(app_path('Services/Ai/ContentGenerator.php')), 'the policy names the provider the code calls');
         $cookies = file_get_contents(resource_path('markdown/cookies.md'));
         foreach (['dot-press-session', 'XSRF-TOKEN', 'press:theme'] as $needle) {
             $this->assertStringContainsString($needle, $cookies);
