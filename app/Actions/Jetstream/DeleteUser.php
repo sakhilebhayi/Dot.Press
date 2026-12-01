@@ -6,6 +6,7 @@ use App\Models\DeckExport;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Press\Privacy\FormerMember;
 use App\Services\Press\Privacy\PurgedFiles;
 use Illuminate\Support\Facades\DB;
 use Laravel\Jetstream\Contracts\DeletesTeams;
@@ -34,6 +35,8 @@ class DeleteUser implements DeletesUsers
             $user->tokens->each->delete();
             // The person's own exports (rows here, files after commit); otherwise they would outlive the account.
             DeckExport::query()->where('user_id', $user->id)->delete();
+            // EA-8 R1-05: what stays with other people (activity, their notifications and comments) stops naming them.
+            FormerMember::scrub($user);
             $user->delete();
         });
 
