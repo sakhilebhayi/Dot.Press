@@ -7,6 +7,7 @@ use App\Mail\SsoClaimCodeMail;
 use App\Models\User;
 use Dot\SsoClient\Contracts\UserProvisioner;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -55,7 +56,29 @@ class PressProvisioner implements UserProvisioner
 
     public function afterSignIn(Authenticatable $user, array $claims): void
     {
-        // Nothing yet: company teams are not in the OIDC token (phase 3/4). The personal workspace is made at creation.
+        // Company teams are not in the OIDC token (phase 3/4): InfoDot's membership webhook carries removals and role
+        // changes (ApplyInfoDotMembershipChange). The personal workspace is made at creation.
+        // InfoDot owns the email address (EA-1 S-01): keep the local copy in step with its verified claim, so sharing,
+        // invitations and membership changes, which find people by address, always find this person. Never take an
+        // address another local account already holds.
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $email = mb_strtolower(trim((string) ($claims['email'] ?? '')));
+
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL) || $email === mb_strtolower((string) $user->email)) {
+            return;
+        }
+
+        if (User::query()->whereRaw('lower(email) = ?', [$email])->whereKeyNot($user->getKey())->exists()) {
+            Log::warning('security.sso_email_sync_skipped', ['user_id' => $user->id, 'reason' => 'address held by another account']);
+
+            return;
+        }
+
+        $user->forceFill(['email' => $email, 'email_verified_at' => now()])->save();
+        Log::info('security.sso_email_synced', ['user_id' => $user->id]);
     }
 
     public function sendClaimCode(Authenticatable $user, string $code, int $minutes): void

@@ -130,7 +130,13 @@ class Sharing
                 $user = null;
             }
         } elseif ($email) {
-            $user = User::whereRaw('lower(email) = ?', [Str::lower(trim($email))])->first();
+            // Only a verified address names a person (EA-1 S-01): an unverified one may have been typed by anybody. If
+            // case variants of one address exist, the account linked to InfoDot wins, then the oldest, never chance.
+            $user = User::whereRaw('lower(email) = ?', [Str::lower(trim($email))])
+                ->whereNotNull('email_verified_at')
+                ->orderByRaw('case when infodot_user_uuid is null then 1 else 0 end')
+                ->orderBy('id')
+                ->first();
         }
 
         if (! $user) {
