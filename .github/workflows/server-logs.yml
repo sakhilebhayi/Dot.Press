@@ -53,7 +53,7 @@ jobs:
             )"
           fi
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
-          echo "App directory: ${APP#/home/}"
+          echo "App directory found (path not printed: this repository is public)."
 
       - name: Redacted log summary
         run: |

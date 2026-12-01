@@ -28,7 +28,9 @@ class DeckImportController extends Controller
         if ($path === false) {
             throw ValidationException::withMessages(['file' => 'The upload could not be read.']);
         }
-        @set_time_limit(120);
+        if (! app()->runningUnitTests()) {
+            @set_time_limit(120); // a request-scoped limit; in a test it would cap the rest of the whole run
+        }
         // Up to 150 MB of pictures are held in memory while a file is read; the default limit of a shared host (128 MB)
         // would end the request in a fatal error with no message. Exports raise it the same way.
         $limit = AssetLimits::iniBytes((string) ini_get('memory_limit'));

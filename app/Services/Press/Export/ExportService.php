@@ -222,7 +222,9 @@ final class ExportService
         if ($bytes > 0 && $bytes < 512 * 1048576) {
             @ini_set('memory_limit', '512M');
         }
-        @set_time_limit((int) config('press_export.job_timeout', 280));
+        if (! app()->runningUnitTests()) {
+            @set_time_limit((int) config('press_export.job_timeout', 280));
+        }
     }
 
     private static function bytes(string $v): int
