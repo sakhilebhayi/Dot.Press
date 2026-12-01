@@ -3,6 +3,7 @@
 namespace Tests\Feature\Press\Security;
 
 use App\Models\User;
+use App\Notifications\QueuedResetPassword;
 use App\Providers\AppServiceProvider;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,7 +27,7 @@ class HostHeaderTest extends TestCase
 
         $this->call('POST', 'http://evil.example/forgot-password', ['email' => 'victim@example.test'], [], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_FORWARDED_HOST' => 'evil.example']);
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $n) use ($user) {
+        Notification::assertSentTo($user, QueuedResetPassword::class, function (ResetPassword $n) use ($user) {
             $url = (string) $n->toMail($user)->actionUrl;
             $this->assertStringStartsWith('https://pres.infodot.co.za/', $url);
             $this->assertStringNotContainsString('evil.example', $url);

@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DeckPageController;
 use App\Http\Controllers\DependencyPatchController;
+use App\Http\Controllers\EmailPreferencesController;
 use App\Http\Controllers\EntitlementController;
 use App\Http\Controllers\GuardianHealthController;
 use App\Http\Controllers\PersonalDataExportController;
@@ -114,6 +115,9 @@ Route::middleware([
 
     // EA-2 (D-03): the signed-in person's own records as a JSON download, from the profile page.
     Route::get('/user/my-data', PersonalDataExportController::class)->middleware('throttle:5,60,press-my-data')->name('profile.my-data');
+
+    // EA-4 E-03: which optional emails the signed-in person gets (comments and mentions, reviews, shares).
+    Route::put('/user/email-preferences', EmailPreferencesController::class)->middleware('throttle:30,1,press-email-prefs')->name('profile.email-preferences');
 
     // R-40 print view: all slides, one per page, for the browser's Save as PDF.
     Route::get('/decks/{deck}/print', [PrintController::class, 'show'])->whereNumber('deck')->name('press.print');

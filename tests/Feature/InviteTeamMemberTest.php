@@ -28,7 +28,8 @@ class InviteTeamMemberTest extends TestCase
             'role' => 'admin',
         ]);
 
-        Mail::assertSent(TeamInvitation::class);
+        Mail::assertQueued(TeamInvitation::class);
+        Mail::assertNotSent(TeamInvitation::class);
 
         $this->assertCount(1, $user->currentTeam->fresh()->teamInvitations);
     }

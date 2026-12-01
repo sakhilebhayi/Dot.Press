@@ -7,6 +7,7 @@ use App\Models\DeckReview;
 use App\Models\User;
 use App\Services\Press\DeckLinks;
 use App\Services\Press\MailText;
+use App\Services\Press\PressMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -20,15 +21,19 @@ class ReviewRequested extends Notification implements ShouldQueue
 
     public function __construct(public Deck $deck, public DeckReview $review, public User $requester) {}
 
-    /** @return list<string> */
+    /**
+     * Always in the notification centre; by mail unless the person switched review mail off (EA-4 E-03).
+     *
+     * @return list<string>
+     */
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return ! $notifiable instanceof User || $notifiable->wantsEmail('reviews') ? ['mail', 'database'] : ['database'];
     }
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)
+        $mail = PressMail::message()
             ->subject(MailText::subject("{$this->requester->name} asked you to review \"{$this->deck->title}\""))
             ->greeting('Hello '.MailText::plain($notifiable->name, 80))
             ->line(MailText::plain($this->requester->name, 80).' asked you to review "'.MailText::plain($this->deck->title, 120).'".');
@@ -37,7 +42,7 @@ class ReviewRequested extends Notification implements ShouldQueue
             $mail->line('"'.MailText::plain($this->review->note, 2000).'"');
         }
 
-        return $mail->action('Open the deck', DeckLinks::editor($this->deck));
+        return PressMail::optional($mail->action('Open the deck', DeckLinks::editor($this->deck)));
     }
 
     /** @return array<string, mixed> */

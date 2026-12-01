@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\QueuedResetPassword;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -68,6 +69,9 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_platform_operator' => 'boolean',
+            'email_mentions' => 'boolean',
+            'email_reviews' => 'boolean',
+            'email_shares' => 'boolean',
         ];
     }
 
@@ -81,5 +85,22 @@ class User extends Authenticatable
     public function assets(): HasMany
     {
         return $this->hasMany(Asset::class, 'uploaded_by');
+    }
+
+    /** EA-4 E-05: the reset link goes out from the queue worker, so an SMTP failure never fails the request. */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify(new QueuedResetPassword($token));
+    }
+
+    /** EA-4 E-03: the optional email categories a person can switch off (column per category, on by default). */
+    public const EMAIL_CATEGORIES = ['mentions' => 'email_mentions', 'reviews' => 'email_reviews', 'shares' => 'email_shares'];
+
+    /** Whether this person wants the optional emails of a category. Unknown categories are mandatory mail: always true. */
+    public function wantsEmail(string $category): bool
+    {
+        $column = self::EMAIL_CATEGORIES[$category] ?? null;
+
+        return $column === null || $this->getAttribute($column) !== false;
     }
 }
