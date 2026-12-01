@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Asset;
 use App\Models\Deck;
 use App\Models\Scopes\DeckAccessScope;
-use App\Services\Press\DeckAccess;
 use App\Services\Press\DeckDocument;
 use App\Services\Press\DeferredPage;
 use App\Services\Press\JsonStream;
@@ -15,6 +14,7 @@ use App\Services\Press\Sharing;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -221,15 +221,30 @@ class SharedDeckController extends Controller
     }
 
     /**
-     * Asset ids a guest may fetch: what the visible slides and the theme use.
+     * Asset ids a guest may fetch: what the visible slides and the theme use (PresentPayload::guestAssetIds).
+     *
+     * Every picture of a shared deck asks for this, and it used to decode the whole deck each time (EA-5 X-04: a 300
+     * slide deck, once per picture, from anyone holding the link). The answer is kept in the cache, one entry per deck,
+     * stamped with what it was computed from: the deck's `rev` (every content change through an operation batch or a
+     * restore bumps it, hiding a slide included), `updated_at`, and the share token. Any of those changing makes the
+     * entry stale, and the next request computes it again.
      *
      * @return list<int>
      */
     private function guestAssetIds(Deck $deck): array
     {
-        $slides = array_filter(PresentPayload::slides($deck, notes: false), fn (array $slide): bool => ! $slide['hidden']);
+        $key = 'press:guest-assets:'.$deck->id;
+        $stamp = (int) $deck->rev.'|'.($deck->getRawOriginal('updated_at') ?? '').'|'.hash('sha256', (string) $deck->share_token);
 
-        return array_values(array_unique([...PresentPayload::assetIds($slides), ...DeckAccess::assetIdsIn($deck->theme ?? [])]));
+        $cached = Cache::get($key);
+        if (is_array($cached) && ($cached['stamp'] ?? null) === $stamp && is_array($cached['ids'] ?? null)) {
+            return $cached['ids'];
+        }
+
+        $ids = PresentPayload::guestAssetIds($deck);
+        Cache::put($key, ['stamp' => $stamp, 'ids' => $ids], now()->addMinutes(10));
+
+        return $ids;
     }
 
     /**

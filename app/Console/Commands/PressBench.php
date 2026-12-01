@@ -21,6 +21,7 @@ use App\Services\Press\Import\ImportedDeckBuilder;
 use App\Services\Press\Import\PptxImporter;
 use App\Services\Press\OpApplier;
 use App\Services\Press\PresentPackage;
+use App\Services\Press\PresentPayload;
 use App\Services\Press\ThemeLibrary;
 use App\Services\Press\VersionService;
 use Illuminate\Cache\RateLimiter;
@@ -425,6 +426,23 @@ class PressBench extends Command
                 $r = $this->repeat(fn () => $this->hit('GET', "/decks/{$deck->id}/{$path}", null, true), 1);
                 $this->putCall('doc', "{$size}.page_{$name}", $r);
             }
+
+            // EA-5 X-04: what a share-link picture request costs to decide which pictures a guest may fetch. The R-40 way
+            // decoded every slide; the EA-5 way scans the stored rows (and is then kept per deck revision).
+            memory_reset_peak_usage();
+            $m = memory_get_usage();
+            $t = hrtime(true);
+            $slides = array_filter(PresentPayload::slides($deck, notes: false), fn (array $slide): bool => ! $slide['hidden']);
+            PresentPayload::assetIds($slides);
+            $this->put('doc', "{$size}.share_asset_ids.decoded_ms", (hrtime(true) - $t) / 1e6);
+            $this->put('doc', "{$size}.share_asset_ids.decoded_peak_delta_mb", (memory_get_peak_usage() - $m) / 1048576);
+            unset($slides);
+            memory_reset_peak_usage();
+            $m = memory_get_usage();
+            $t = hrtime(true);
+            PresentPayload::guestAssetIds($deck);
+            $this->put('doc', "{$size}.share_asset_ids.scan_ms", (hrtime(true) - $t) / 1e6);
+            $this->put('doc', "{$size}.share_asset_ids.scan_peak_delta_mb", (memory_get_peak_usage() - $m) / 1048576);
 
             $t = hrtime(true);
             $json = json_encode(DeckDocument::toArray($deck), JSON_UNESCAPED_SLASHES);
