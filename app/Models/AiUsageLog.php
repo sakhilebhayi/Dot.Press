@@ -37,16 +37,19 @@ class AiUsageLog extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Deck, $this> */
     public function deck(): BelongsTo
     {
         return $this->belongsTo(Deck::class);
     }
 
+    /** @return BelongsTo<Slide, $this> */
     public function slide(): BelongsTo
     {
         return $this->belongsTo(Slide::class);

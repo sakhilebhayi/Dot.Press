@@ -6,6 +6,11 @@ use App\Models\Concerns\HasTeamScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Attribute types after the casts below, for static analysis.
+ *
+ * @property array<mixed>|null $definition
+ */
 class Layout extends Model
 {
     use HasTeamScope;
@@ -20,6 +25,7 @@ class Layout extends Model
         return ['definition' => 'array'];
     }
 
+    /** @return BelongsTo<Team, $this> */
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);

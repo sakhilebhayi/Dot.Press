@@ -18,6 +18,7 @@ class DependencyPatchProposal extends Model
         'applied_at' => 'datetime',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

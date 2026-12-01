@@ -8,6 +8,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Attribute types after the casts below, for static analysis.
+ *
+ * @property array<mixed>|null $canvas_state
+ * @property int $revision
+ * @property array<mixed>|null $els
+ * @property array<mixed>|string|null $bg A colour string or a background object
+ * @property array<mixed>|null $transition
+ * @property bool $hidden
+ */
 class Slide extends Model
 {
     use HasScopeThroughDeck;
@@ -65,11 +75,13 @@ class Slide extends Model
         DB::table('decks')->where('id', $deckId)->where(fn ($q) => $q->whereNotNull('hash_rev')->orWhereNotNull('preview_rev'))->update(['hash_rev' => null, 'preview_rev' => null]);
     }
 
+    /** @return BelongsTo<Deck, $this> */
     public function deck(): BelongsTo
     {
         return $this->belongsTo(Deck::class);
     }
 
+    /** @return HasMany<Element, $this> */
     public function elements(): HasMany
     {
         return $this->hasMany(Element::class);

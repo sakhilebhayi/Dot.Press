@@ -1,7 +1,15 @@
 includes:
     - vendor/larastan/larastan/extension.neon
+    # Every error that existed when PHPStan was made blocking (EA-3, C-03).
+    # CI fails on anything new; burn this list down, never add to it by hand.
+    # Regenerate only after fixing entries:
+    #   vendor/bin/phpstan analyse --memory-limit=1G --generate-baseline phpstan-baseline.neon
+    - phpstan-baseline.neon
 
 parameters:
     level: 5
     paths:
         - app
+    # A baseline entry that no longer matches is reported, so fixed errors
+    # leave the baseline instead of hiding a regression later.
+    reportUnmatchedIgnoredErrors: true

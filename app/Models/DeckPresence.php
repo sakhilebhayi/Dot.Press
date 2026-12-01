@@ -18,6 +18,7 @@ class DeckPresence extends Model
         return ['selection' => 'array', 'cursor' => 'array', 'seen_at' => 'datetime'];
     }
 
+    /** @return BelongsTo<Deck, $this> */
     public function deck(): BelongsTo
     {
         return $this->belongsTo(Deck::class);
