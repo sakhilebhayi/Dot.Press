@@ -15,7 +15,7 @@ use Tests\Feature\Press\AccessTestCase;
 class PageContractTest extends AccessTestCase
 {
     /** Props every Inertia page receives from the shared middleware and Jetstream. */
-    private const SHARED = ['errors', 'jetstream', 'auth', 'errorBags', 'flash', 'status'];
+    private const SHARED = ['errors', 'jetstream', 'auth', 'errorBags', 'flash', 'status', 'notifications'];
 
     /** @return array{declared: list<string>, required: list<string>} */
     private function declared(string $component): array

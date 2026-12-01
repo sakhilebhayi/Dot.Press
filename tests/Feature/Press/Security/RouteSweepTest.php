@@ -14,6 +14,7 @@ use App\Models\PresentSession;
 use App\Models\Project;
 use App\Models\Slide;
 use App\Models\Theme;
+use App\Notifications\DeckShared;
 use App\Services\Press\VersionService;
 use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Facades\DB;
@@ -41,11 +42,15 @@ class RouteSweepTest extends AccessTestCase
         $kit = BrandKit::create(['team_id' => $this->team->id, 'name' => 'K', 'tokens' => [], 'is_default' => false]);
         $layout = Layout::create(['team_id' => $this->team->id, 'user_id' => $this->owner->id, 'name' => 'L', 'kind' => 'custom', 'definition' => ['elements' => []]]);
         $session = PresentSession::create(['deck_id' => $this->deck->id, 'user_id' => $this->owner->id, 'token' => Str::random(40), 'state' => ['rev' => 1, 'cover' => null, 'remote_key' => 'k'], 'command' => ['queue' => []], 'last_seen' => now()]);
+        // EA-4 E-02: a notification of the victim team's owner; only its owner may read or mark it.
+        $this->owner->notify(new DeckShared($private, $this->admin, 'viewer'));
+        $notification = $this->owner->notifications()->firstOrFail();
 
         return [
             'deck' => $this->deck->id, 'slide' => $this->slide->id, 'asset' => $this->asset('secret.png')->id, 'project' => $this->project->id,
             'comment' => $comment->id, 'review' => $review->id, 'version' => $version->id, 'export' => $export->id, 'theme' => $theme->id,
             'brandKit' => $kit->id, 'layout' => $layout->id, 'user' => $this->editor->id, 'token' => $session->token, 'private' => $private->id,
+            'notification' => $notification->id,
         ];
     }
 
