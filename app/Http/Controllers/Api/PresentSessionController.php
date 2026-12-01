@@ -65,6 +65,7 @@ class PresentSessionController extends Controller
         return $this->page($request, $deck, 'Presenter', 'player', true, [
             'exitUrl' => $this->exitUrl($request),
             'audienceUrl' => route('press.audience', $deck, absolute: false),
+            'canShare' => self::mayBroadcast($request->user(), $deck),
         ]);
     }
 
@@ -115,6 +116,7 @@ class PresentSessionController extends Controller
     public function store(Request $request, Deck $deck): JsonResponse
     {
         $this->authorize('view', $deck);
+        abort_unless(self::mayBroadcast($request->user(), $deck), 403, 'Only the owner of this deck can start a public live link for it.');
 
         $data = $request->validate([
             'slide_index' => ['nullable', 'integer', 'min:0', 'max:5000'],
@@ -442,8 +444,29 @@ class PresentSessionController extends Controller
             $deck = Deck::withoutGlobalScopes()->find($session->deck_id);
             $user = User::find($session->user_id);
 
-            return $deck !== null && $user !== null && $deck->archived_at === null && DeckAccess::can($user, $deck, 'present');
+            return $deck !== null && $user !== null && $deck->archived_at === null && self::mayBroadcast($user, $deck);
         });
+    }
+
+    /**
+     * A live link is public: anyone holding it follows the deck without signing in. So it may only be made by someone
+     * whose own sharing choice it would be (EA-1 S-03): the deck's owner, or a member of the deck's team on a deck the
+     * team can already see. A person given a deck by name, or a private deck, can still present from the signed-in
+     * presenter pages, just not publish it.
+     */
+    public static function mayBroadcast(User $user, Deck $deck): bool
+    {
+        if (! DeckAccess::can($user, $deck, 'present')) {
+            return false;
+        }
+
+        if (DeckAccess::can($user, $deck, 'manage')) {
+            return true;
+        }
+
+        $team = DeckAccess::teamOf($deck);
+
+        return $deck->visibility !== 'private' && $team !== null && DeckAccess::teamRoleKey($user, $team) !== null;
     }
 
     private function ownSession(Request $request, string $token): PresentSession
