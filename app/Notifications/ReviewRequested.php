@@ -42,7 +42,7 @@ class ReviewRequested extends Notification implements ShouldQueue
             $mail->line(MailText::line('"'.MailText::plain($this->review->note, 2000).'"'));
         }
 
-        return PressMail::optional($mail->action('Open the deck', DeckLinks::editor($this->deck)));
+        return PressMail::optional($mail->action('Open the deck', DeckLinks::editor($this->deck)), $notifiable, 'reviews');
     }
 
     /** @return array<string, mixed> */

@@ -44,7 +44,7 @@ class DeckMention extends Notification implements CoalescesInDatabase, ShouldQue
             ->greeting(MailText::line('Hello '.MailText::plain($notifiable->name, 80)))
             ->line(MailText::line(MailText::plain($this->author->name, 80).' mentioned you in a comment on "'.MailText::plain($this->deck->title, 120).'".'))
             ->line(MailText::line('"'.MailText::plain($this->excerpt()).'"'))
-            ->action('Open the comment', DeckLinks::editor($this->deck, $this->comment->slide_id, $this->threadId())));
+            ->action('Open the comment', DeckLinks::editor($this->deck, $this->comment->slide_id, $this->threadId())), $notifiable, 'mentions');
     }
 
     /** @return array<string, mixed> */
