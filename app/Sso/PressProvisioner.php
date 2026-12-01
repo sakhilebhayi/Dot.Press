@@ -22,9 +22,20 @@ class PressProvisioner implements UserProvisioner
         return User::query()->where('infodot_user_uuid', $uuid)->first();
     }
 
+    /**
+     * Case variants of one address can exist from before addresses were lower-cased. Pick the same one every time, in
+     * the same order as Sharing::findPerson and the membership webhook (EA-8 R1-12): the account linked to InfoDot
+     * first, then the oldest. With one account (the normal case) the order changes nothing. The resolver only asks
+     * this after no account is linked to the signing-in person's own InfoDot id, so a linked variant found here belongs
+     * to another InfoDot person, and refusing with account_linked_elsewhere is the safe answer for that address.
+     */
     public function findByEmail(string $email): ?Authenticatable
     {
-        return User::query()->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])->first();
+        return User::query()
+            ->whereRaw('lower(email) = ?', [mb_strtolower(trim($email))])
+            ->orderByRaw('case when infodot_user_uuid is null then 1 else 0 end')
+            ->orderBy('id')
+            ->first();
     }
 
     public function uuidOf(Authenticatable $user): ?string
