@@ -26,7 +26,7 @@ final class NotificationFeed
         $decks = $deckIds === [] ? collect() : Deck::query()->whereIn('id', $deckIds)->whereNull('archived_at')->get(['id', 'title'])->keyBy('id');
 
         return $rows->map(function (DatabaseNotification $n) use ($decks): array {
-            $data = is_array($n->data) ? $n->data : [];
+            $data = $n->data;
             $deck = $decks->get((int) ($data['deck_id'] ?? 0));
             $slideId = isset($data['slide_id']) && is_numeric($data['slide_id']) ? (int) $data['slide_id'] : null;
 
