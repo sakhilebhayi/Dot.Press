@@ -224,6 +224,10 @@ test('R3-05: the bell promises a region it controls, not a menu', async () => {
     assert.ok(panel, 'aria-controls names the panel');
     assert.equal(panel.getAttribute('role'), 'region');
     assert.equal(panel.querySelector('[role="menu"], [role="menuitem"]'), null);
+    page.props.notifications = { unread: 4 };
+    await tick();
+    assert.equal(btn.getAttribute('aria-label'), 'Notifications, 4 unread', 're-rendered');
+    assert.equal(btn.hasAttribute('aria-haspopup'), false, 'and the attribute does not come back');
     m.unmount();
 });
 

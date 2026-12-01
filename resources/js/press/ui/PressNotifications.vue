@@ -24,6 +24,7 @@ const state = ref('idle'); // idle | loading | ready | error
 const loadingMore = ref(false);
 const status = ref(''); // polite live-region text for screen readers
 const heading = ref(null);
+const bell = ref(null);
 const markBtn = ref(null);
 
 const http = () => window.axios;
@@ -136,7 +137,15 @@ function poll() {
 function onVisible() {
     if (document.visibilityState === 'visible') poll();
 }
+// R3-05: the panel is a labelled region, not a menu. The shared DotBell (dot-ui, synced, not edited here) prints
+// aria-haspopup="true", which promises a menu; the button keeps aria-expanded and aria-controls and loses that. The
+// attribute is static in DotBell's template, so Vue never puts it back. (The same fix is due upstream in dot-ui.)
+function regionSemantics() {
+    bell.value?.$el?.querySelector?.('[data-dh-menu-trigger]')?.removeAttribute('aria-haspopup');
+}
+
 onMounted(() => {
+    regionSemantics();
     document.addEventListener('dot:menu-open', onMenuOpen);
     document.addEventListener('visibilitychange', onVisible);
     timer = window.setInterval(poll, POLL_MS);
@@ -151,7 +160,7 @@ defineExpose({ load, refreshCount });
 </script>
 
 <template>
-    <DotBell :id="PANEL_ID" :count="unread" label="Notifications" panel-label="Notifications" class="pr-bell">
+    <DotBell ref="bell" :id="PANEL_ID" :count="unread" label="Notifications" panel-label="Notifications" class="pr-bell">
         <div class="dh-panel__head">
             <h2 ref="heading" class="dh-panel__title" tabindex="-1">Notifications</h2>
             <button v-if="hasUnread && state === 'ready' && items.length" ref="markBtn" type="button" class="dh-mark" @click="markAll">Mark all read</button>
