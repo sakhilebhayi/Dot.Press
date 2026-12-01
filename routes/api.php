@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\DeckShareController;
 use App\Http\Controllers\Api\DeckVersionController;
 use App\Http\Controllers\Api\LayoutController;
 use App\Http\Controllers\Api\LayoutLibraryController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PresenceController;
 use App\Http\Controllers\Api\PresentSessionController;
 use App\Http\Controllers\Api\ProjectController;
@@ -42,6 +43,11 @@ Route::get('/user', function (Request $request) {
 })->middleware(['auth:sanctum', 'throttle:press-library']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    // EA-4 E-02: the header's notification centre (the signed-in person's own notifications only).
+    Route::get('notifications', [NotificationController::class, 'index'])->middleware('throttle:press-read')->name('api.notifications.index');
+    Route::get('notifications/count', [NotificationController::class, 'count'])->middleware('throttle:press-read')->name('api.notifications.count');
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->middleware('throttle:60,1,press-notifications')->name('api.notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->whereUuid('notification')->middleware('throttle:120,1,press-notifications')->name('api.notifications.read');
     Route::apiResource('projects', ProjectController::class)->middleware('throttle:press-library');
     Route::apiResource('decks', DeckController::class)->middleware('throttle:press-library');
     Route::post('decks/{deck}/duplicate', [DeckController::class, 'duplicate'])->middleware('throttle:press-copy');

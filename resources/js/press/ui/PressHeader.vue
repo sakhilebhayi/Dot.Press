@@ -7,12 +7,13 @@
 //                address are unchanged). Everywhere else it opens the library with the query (GET /dashboard?q=).
 //   - tools      the Dot Apps switcher (deferred Inertia prop, never blocks a page)
 //   - account    avatar menu on desktop, expanded in the drawer on a phone: profile, API tokens, team switch, theme, sign out
-// Press has no notifications feature, so there is no bell (nothing is faked).
+//   - bell       the notification centre (PressNotifications, EA-4 E-02): unread count, recent notifications, mark read
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import DotHeader from '@/dot-ui/DotHeader.vue';
 import DotSearch from '@/dot-ui/DotSearch.vue';
 import DotSwitcher from '@/dot-ui/DotSwitcher.vue';
+import PressNotifications from './PressNotifications.vue';
 
 const props = defineProps({
     // the library shell positions the header itself; the editor puts it in its own grid
@@ -118,6 +119,7 @@ onBeforeUnmount(() => {
             </slot>
         </template>
         <template #tools>
+            <PressNotifications v-if="user.id || user.name" />
             <DotSwitcher v-if="dotModel" :model="dotModel" :company-name="dotModel.company_name" logos="/dot-ui/img/platforms" />
         </template>
     </DotHeader>

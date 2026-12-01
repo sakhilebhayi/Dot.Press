@@ -6,6 +6,7 @@ use App\Models\Deck;
 use App\Models\DeckShare;
 use App\Models\Scopes\DeckAccessScope;
 use App\Models\User;
+use App\Notifications\DeckShared;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -175,6 +176,11 @@ class Sharing
             'name' => $person->name,
             'role' => $role,
         ]);
+
+        // EA-4: tell the person, once, when they are first added (a role change is not news worth a mail).
+        if ($share->wasRecentlyCreated && $person->id !== $actor->id) {
+            $person->notify(new DeckShared($deck, $actor, $role));
+        }
 
         return $share;
     }

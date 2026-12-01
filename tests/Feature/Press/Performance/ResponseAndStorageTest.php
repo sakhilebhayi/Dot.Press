@@ -62,9 +62,9 @@ class ResponseAndStorageTest extends TestCase
 
     public function test_the_indexes_migration_can_be_undone_and_run_again(): void
     {
-        // R-54: the two newest migrations are now the package's dotsso tables and users.infodot_user_uuid, and EA-5 added
-        // its index migration after them, so the step is 5.
-        $this->artisan('migrate:rollback', ['--step' => 5])->assertSuccessful();
+        // R-54: the newest migrations are the package's dotsso tables and users.infodot_user_uuid; EA-5 added its index
+        // migration and EA-4 the users' email preferences after them, so the step is 6.
+        $this->artisan('migrate:rollback', ['--step' => 6])->assertSuccessful();
         $this->assertFalse(Schema::hasIndex('slides', 'slides_deck_order_index'));
         $this->assertFalse(Schema::hasColumn('decks', 'content_hash'));
         $this->artisan('migrate')->assertSuccessful();

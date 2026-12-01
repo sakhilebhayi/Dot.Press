@@ -8,6 +8,7 @@ use App\Models\Slide;
 use App\Models\User;
 use App\Notifications\DeckMention;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -200,9 +201,18 @@ class Comments
     /** @param  list<int>  $ids */
     private static function notifyMentions(Deck $deck, DeckComment $comment, User $author, array $ids): void
     {
+        $cap = max(0, (int) config('press.mention_mails_per_deck_per_hour', 5));
         foreach (User::whereIn('id', array_diff($ids, [$author->id]))->get() as $user) {
-            $user->notify(new DeckMention($deck, $comment, $author));
+            // EA-4 E-06: a capped number of mention mails per recipient per deck per hour; the rest are in-app only.
+            $mailAllowed = $user->wantsEmail('mentions')
+                && RateLimiter::attempt(self::mentionMailKey($deck, $user), $cap, fn () => true, 3600) !== false;
+            $user->notify(new DeckMention($deck, $comment, $author, $mailAllowed));
         }
+    }
+
+    public static function mentionMailKey(Deck $deck, User $user): string
+    {
+        return 'press-mention-mail:'.$deck->id.':'.$user->id;
     }
 
     /** @return array{x: float, y: float}|null */

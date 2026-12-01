@@ -426,6 +426,9 @@ jobs:
           $PHP artisan view:clear
           $PHP artisan event:clear
           $PHP artisan config:cache
+          # EA-4 E-01: say plainly when mail cannot reach anyone (log/array mailer, example.com sender). A warning until the
+          # owner has set the host's MAIL_* settings; then it should become fatal.
+          $PHP artisan press:mail-check || echo "::warning::Mail is not deliverable on this host (log/array mailer or an example.com sender). Set MAIL_MAILER=smtp, the MAIL_* settings and MAIL_FROM_ADDRESS=no-reply@infodot.co.za in the host .env."
           $PHP artisan route:cache
           $PHP artisan view:cache
           $PHP artisan event:cache
@@ -516,7 +519,9 @@ jobs:
           {
             grep -v "$MARK" "$OLD" || true
             echo "* * * * * cd $DEPLOY_PATH && exec $PHP_BIN artisan schedule:run > storage/logs/cron-scheduler.log 2>&1 $MARK"
-            echo "* * * * * cd $DEPLOY_PATH && exec $PHP_BIN artisan queue:work --stop-when-empty --tries=3 --max-time=50 > storage/logs/cron-queue.log 2>&1 $MARK"
+            # EA-4 P-03: one worker at a time. A long export outlives the minute, and a second worker could take up the same
+            # job; flock -n makes the next minute's start a no-op while one is still running.
+            echo "* * * * * cd $DEPLOY_PATH && exec flock -n storage/framework/queue-work.lock $PHP_BIN artisan queue:work --stop-when-empty --tries=3 --max-time=50 > storage/logs/cron-queue.log 2>&1 $MARK"
           } > "$NEW"
           # Runner mode (InfoDot docs/programme R-1): when the account runs the bounded-concurrency cron runner
           # (InfoDot: Cron Runner workflow, "install"), this app's commands go to ~/.dot-cron.d/$KEY.cron and the

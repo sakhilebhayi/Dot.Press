@@ -34,7 +34,8 @@ class InviteTeamMember implements InvitesTeamMembers
             'role' => $role,
         ]);
 
-        Mail::to($email)->send(new TeamInvitation($invitation));
+        // EA-4 E-05: queued, so an SMTP failure never turns the invite into an error page after the invitation exists.
+        Mail::to($email)->queue(new TeamInvitation($invitation));
     }
 
     /**

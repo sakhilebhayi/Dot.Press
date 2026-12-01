@@ -110,9 +110,15 @@ return [
     |
     */
 
+    // EA-4 E-01: the fleet sender, as on the other Dot platforms. Never example.com, never "Laravel": a name left at the
+    // framework default (or copied from an unfinished APP_NAME) falls back to Dot.Press. `php artisan press:mail-check`
+    // reports what is in effect and fails in production on a log/array mailer or an example.com sender.
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => env('MAIL_FROM_ADDRESS') ?: 'no-reply@infodot.co.za',
+        'name' => in_array(trim((string) env('MAIL_FROM_NAME')), ['', 'Laravel', '${APP_NAME}'], true) ? 'Dot.Press' : env('MAIL_FROM_NAME'),
     ],
+
+    // EA-4 E-07: the name printed in the mail header, footer and sign-off. Fixed, so it never depends on APP_NAME.
+    'brand' => 'Dot.Press',
 
 ];

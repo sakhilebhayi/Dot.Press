@@ -36,6 +36,29 @@ SQLite, one file (`database/database.sqlite`), on the host as locally; there is 
 - Cron: one weekly scheduled command (the dependency-advisory scan) and one queued class. The deploy installs 2 lines through the same locked, verified crontab block as the other Dot apps, so the account's crontab grows by 2 the first time. Every deploy log prints `== crontab: 2 line(s) for # dot-press installed, M other line(s) preserved`; M must not shrink.
 - The smoke check requests `/`, `/login`, `/up`, the built CSS and a harmless `POST /up`, and fails the run if any is wrong, if a debug page is served, or if `/` or `/login` reference a Vite dev server (`:5173`, `@vite/client`).
 
+## Mail
+
+Every Press email (SSO claim codes, team invitations, password resets, mentions, reviews, shares) goes out through the mailer in the host `.env`. Left unset, Laravel uses the `log` mailer, which writes the message (claim codes included) to `storage/logs` and delivers nothing. Set on the host, as on the other Dot platforms:
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=...  MAIL_PORT=...  MAIL_USERNAME=...  MAIL_PASSWORD=...  MAIL_SCHEME=...
+MAIL_FROM_ADDRESS=no-reply@infodot.co.za
+MAIL_FROM_NAME="Dot.Press"
+```
+
+then `php artisan config:cache`. The sender falls back to `no-reply@infodot.co.za` / `Dot.Press` when the two `MAIL_FROM_*` lines are missing; the mail header, footer and sign-off always say Dot.Press (`mail.brand`), never `APP_NAME`.
+
+Check it with the read-only command:
+
+```
+php artisan press:mail-check
+```
+
+It prints the environment, the mailer, the sender's domain and name (no credentials) and sends nothing. In production it exits 1 when the mailer is `log` or `array` or the sender domain is `example.com`; elsewhere it only warns. Run it after any `.env` change and in the deploy's settings check.
+
+Mail and notifications run on the database queue (`default`), worked by the `queue:work` cron line every minute, so a mention or invitation arrives within about a minute and an SMTP failure never fails the page that caused it. `DB_QUEUE_RETRY_AFTER` defaults to 360 s, above the longest job timeout (exports, 280 s); keep it above `press_export.job_timeout` if that is ever raised.
+
 ## Known limits
 
 - The JS build imports from `vendor/` (`resources/js/app.js` pulls in `tightenco/ziggy`), so CI and the deploy run `composer install --no-dev --no-scripts` on the runner before `npm run build`. Without it the build fails with `UNRESOLVED_IMPORT`.
