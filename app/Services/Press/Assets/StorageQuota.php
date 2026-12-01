@@ -12,8 +12,11 @@ use Illuminate\Support\Facades\DB;
  * Per-file limits (AssetLimits) alone let one account fill the disk with distinct 200 MB videos, and on the shared host
  * a full disk stops every app on it, SQLite databases included. So every upload, import picture and poster frame is
  * checked against:
- *  - the team's budget: the sum of `assets.size` over the team's projects, one aggregate query answered from the
- *    (project_id, size) index; config press_perf.team_storage_quota_mb (PRESS_TEAM_STORAGE_QUOTA_MB, 0 = no limit);
+ *  - the owner's budget (EA-8 R2-04): the sum of `assets.size` over the projects of EVERY team owned by the owner of
+ *    the uploading team, one aggregate query answered from the (project_id, size), projects.team_id and teams.user_id
+ *    indexes. Teams are free to create, so a budget per team let one person multiply it by making more teams. The
+ *    config keeps its name, press_perf.team_storage_quota_mb (PRESS_TEAM_STORAGE_QUOTA_MB, 0 = no limit), but means
+ *    "per team owner, across all the teams they own";
  *  - the free space left on the upload disk (local disks only): press_perf.min_free_disk_mb.
  *
  * `size` is the stored original. Web copies and thumbnails come on top; they are a fraction of the original for any
@@ -27,12 +30,23 @@ final class StorageQuota
         return max(0, (int) config('press_perf.team_storage_quota_mb', 5120)) * 1048576;
     }
 
+    /**
+     * Bytes counted against the budget of $teamId: everything stored in the projects of every team its owner owns.
+     * Without a team, only the one project.
+     */
     public static function usedBytes(?int $teamId, ?int $projectId = null): int
     {
         $query = DB::table('assets');
-        $teamId !== null
-            ? $query->whereIn('project_id', DB::table('projects')->where('team_id', $teamId)->select('id'))
-            : $query->where('project_id', (int) $projectId);
+
+        if ($teamId !== null) {
+            $ownedTeams = DB::table('teams')->select('id')->whereIn(
+                'user_id',
+                DB::table('teams')->select('user_id')->where('id', $teamId),
+            );
+            $query->whereIn('project_id', DB::table('projects')->select('id')->whereIn('team_id', $ownedTeams));
+        } else {
+            $query->where('project_id', (int) $projectId);
+        }
 
         return (int) $query->sum('size');
     }
@@ -64,8 +78,8 @@ final class StorageQuota
 
     public static function message(int $used, int $quota, int $incoming): string
     {
-        return 'Your team has used '.AssetLimits::human($used).' of its '.AssetLimits::human($quota).' of storage, so this '
-            .AssetLimits::human($incoming).' file does not fit. Delete pictures or videos the team no longer uses, or ask the administrator for more space.';
+        return 'The teams of this team\'s owner have used '.AssetLimits::human($used).' of their shared '.AssetLimits::human($quota).' of storage, so this '
+            .AssetLimits::human($incoming).' file does not fit. Delete pictures or videos no longer used in any of the owner\'s teams, or ask the administrator for more space.';
     }
 
     private static function assertDiskSpace(int $incoming): void

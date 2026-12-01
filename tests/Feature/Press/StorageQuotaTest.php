@@ -5,6 +5,7 @@ namespace Tests\Feature\Press;
 use App\Models\Asset;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Press\Assets\AssetRejected;
 use App\Services\Press\Assets\StorageQuota;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -52,7 +53,7 @@ class StorageQuotaTest extends TestCase
 
         $response = $this->upload($this->owner, $bytes, 'photo.jpg')->assertStatus(422);
 
-        $this->assertStringContainsString('of its 1 MB of storage', $response->json('errors.file.0'));
+        $this->assertStringContainsString('of their shared 1 MB of storage', $response->json('errors.file.0'));
         $this->assertSame([], Storage::disk('local')->allFiles());
         $this->assertSame(1, Asset::count());
     }
@@ -126,6 +127,46 @@ class StorageQuotaTest extends TestCase
         $this->upload($this->owner, $this->jpegBytes(64, 48), 'x.jpg')->assertStatus(422)
             ->assertJsonPath('errors.file.0', fn ($m) => str_contains($m, 'almost out of storage'));
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    /** EA-8 R2-04: a second team owned by the same person shares the allowance; making teams does not add space. */
+    public function test_a_second_team_owned_by_the_same_person_shares_the_allowance(): void
+    {
+        config(['press_perf.team_storage_quota_mb' => 1]);
+        $this->alreadyUsed(1048576);
+        $second = $this->owner->ownedTeams()->create(['name' => 'Second', 'personal_team' => false]);
+        $this->owner->switchTeam($second);
+        $project = Project::create(['user_id' => $this->owner->id, 'team_id' => $second->id, 'name' => 'New', 'slug' => 'new-'.uniqid()]);
+
+        $this->assertSame(1048576, StorageQuota::usedByTeam($second));
+        $this->expectException(AssetRejected::class);
+        StorageQuota::assertRoomFor((int) $second->id, (int) $project->id, 10);
+    }
+
+    public function test_an_upload_into_a_second_team_is_refused_when_the_owner_is_full(): void
+    {
+        config(['press_perf.team_storage_quota_mb' => 1]);
+        $this->alreadyUsed(1048576);
+        $second = $this->owner->ownedTeams()->create(['name' => 'Second', 'personal_team' => false]);
+        $this->owner->switchTeam($second);
+
+        $file = UploadedFile::fake()->createWithContent('Board.pptx', (string) file_get_contents(__DIR__.'/../../Fixtures/Press/python_pptx_basic.pptx'));
+        $this->actingAs($this->owner->fresh())->post('/api/imports/pptx', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonPath('errors.file.0', fn ($m) => str_contains($m, 'storage'));
+    }
+
+    public function test_teams_of_other_owners_do_not_count(): void
+    {
+        $this->alreadyUsed(500);
+        $stranger = User::factory()->withPersonalTeam()->create();
+        $theirs = Project::create(['user_id' => $stranger->id, 'team_id' => $stranger->currentTeam->id, 'name' => 'T', 'slug' => 'their-'.uniqid()]);
+        Asset::create(['project_id' => $theirs->id, 'uploaded_by' => $stranger->id, 'disk' => 'local', 'path' => 'x/t.mp4', 'original_name' => 't.mp4', 'mime_type' => 'video/mp4', 'size' => 7000, 'kind' => 'video', 'sha256' => str_repeat('b', 64)]);
+
+        // a team the owner merely belongs to is counted against ITS owner, not against this one
+        $stranger->currentTeam->users()->attach($this->owner, ['role' => 'editor']);
+
+        $this->assertSame(500, StorageQuota::usedByTeam($this->owner->currentTeam));
+        $this->assertSame(7000, StorageQuota::usedByTeam($stranger->currentTeam));
     }
 
     public function test_the_usage_is_one_aggregate_query(): void
