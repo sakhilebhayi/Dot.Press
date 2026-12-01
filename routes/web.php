@@ -13,7 +13,6 @@ use App\Http\Controllers\SharedDeckController;
 use App\Http\Middleware\AuthenticateGuardian;
 use App\Http\Middleware\PrivateShareResponse;
 use App\Support\CentralSignIn;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -43,8 +42,6 @@ Route::get('/', function () {
         // Null when it is off, so the page behaves exactly as before.
         'ssoLogin' => CentralSignIn::active() ? CentralSignIn::login() : null,
         'ssoRegister' => CentralSignIn::active() ? CentralSignIn::register('') : null,
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
     ]);
 });
 
