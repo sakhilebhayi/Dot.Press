@@ -132,6 +132,8 @@ The longest wait (about 370 ms) is a writer starting while another holds the loc
 | PPTX, largest deck at 128 MB | 150 slides (200 fatal) | 300 slides; 450 refused up front with a message |
 | PPTX import, 100 slides | 0.67 s, 58 MB | 0.7 s, 58 MB |
 | PPTX import, 300 slides | not measured | 2.1 s, 93 MB at 128 MB |
+| PPTX import, 300 slides: longest write transaction (EA-8 R2-05) | 318-320 ms | 14-16 ms (rows prepared outside the lock, bulk insert) |
+| Duplicate 300 slides: longest write transaction (EA-8 R2-05) | 149 ms (149 ms wall) | 8.6 ms (86 ms wall) |
 | Offline package, 40 photographs (34 MB source) | 177 MB peak; fatal at 128 MB | 35 ms, 40 MB peak at 128 MB; file 46 MB |
 | Asset pipeline, 12 MP photograph | 548 ms, 39 MB PHP peak | 441 ms, 39 MB PHP peak, 166 MB resident |
 | Asset pipeline, 27 MP | 632 ms | 632 ms, 233 MB resident |

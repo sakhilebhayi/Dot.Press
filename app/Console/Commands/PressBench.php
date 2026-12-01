@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Press\Assets\AssetRejected;
 use App\Services\Press\Assets\AssetStore;
 use App\Services\Press\Bench\DeckGenerator;
+use App\Services\Press\DeckCloner;
 use App\Services\Press\DeckDocument;
 use App\Services\Press\DeckHash;
 use App\Services\Press\Export\ExportService;
@@ -181,6 +182,12 @@ class PressBench extends Command
     }
 
     // ============================================================================================================ environment
+
+    /** The longest write transaction recorded since lockSpans was last cleared (filled by the transaction listeners). */
+    private function longestLock(): float
+    {
+        return $this->lockSpans === [] ? 0.0 : (float) max($this->lockSpans);
+    }
 
     private function prepareEnvironment(?string $dbPath, bool $fresh): void
     {
@@ -782,7 +789,27 @@ class PressBench extends Command
             foreach (['256M', '128M'] as $limit) {
                 $res = $this->child('import', ['file' => $file], $limit);
                 $this->put('import', "{$slides}_slides.{$limit}", ($res['ok'] ?? false) ? round($res['ms'] / 1000, 2).' s, '.round($res['peak_mb']).' MB php peak, '.round($res['rss_mb'] ?? 0).' MB rss, '.$res['slides'].' slides' : (! empty($res['fatal']) ? 'FATAL ERROR: ' : 'FAILED: ').mb_substr((string) ($res['error'] ?? '?'), 0, 140));
+                // EA-8 R2-05: the longest single write transaction of the deck build (the SQLite write lock).
+                if (($res['ok'] ?? false) === true) {
+                    $this->put('import', "{$slides}_slides.{$limit}.build_write_lock_max_ms", $res['lock_max_ms'] ?? null);
+                }
             }
+
+            // EA-8 R2-05: duplicating the deck, the longest write transaction and the wall time (median of the runs).
+            $locks = [];
+            $walls = [];
+            for ($i = 0; $i < $runs; $i++) {
+                $this->lockSpans = [];
+                $t = hrtime(true);
+                $copy = app(DeckCloner::class)->duplicate($deck, $this->user);
+                $walls[] = (hrtime(true) - $t) / 1e6;
+                $locks[] = $this->longestLock();
+                $copy->delete();
+            }
+            sort($locks);
+            sort($walls);
+            $this->put('import', "{$slides}_slides.duplicate.write_lock_max_ms", $locks[intdiv(count($locks), 2)]);
+            $this->put('import', "{$slides}_slides.duplicate.ms", $walls[intdiv(count($walls), 2)]);
         }
     }
 
@@ -1229,9 +1256,11 @@ class PressBench extends Command
         memory_reset_peak_usage();
         $t = hrtime(true);
         $result = PptxImporter::import($a['file'], ['name' => 'bench']);
+        $this->lockSpans = [];
         $built = ImportedDeckBuilder::build($this->user, $result, 'bench.pptx');
+        $lockMax = $this->longestLock();
 
-        return ['ok' => true, 'ms' => (hrtime(true) - $t) / 1e6, 'peak_mb' => memory_get_peak_usage() / 1048576, 'slides' => $built['deck']->slides()->count()];
+        return ['ok' => true, 'ms' => (hrtime(true) - $t) / 1e6, 'peak_mb' => memory_get_peak_usage() / 1048576, 'slides' => $built['deck']->slides()->count(), 'lock_max_ms' => round($lockMax, 1)];
     }
 
     /** @return array<string, mixed> */
