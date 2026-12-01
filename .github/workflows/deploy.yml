@@ -201,16 +201,38 @@ jobs:
           [ -f .env ] || { echo "::error::$DEPLOY_PATH has no .env. This pipeline updates a LIVE install; a first install needs its own bootstrap."; exit 1; }
           [ -d public/build.incoming ] || { echo "::error::the staged frontend (public/build.incoming) is missing -- the upload step did not run."; exit 1; }
 
-          # ---- rollback copy, outside every web root; the newest three are kept
+          # ---- rollback copy of the CODE, outside every web root; the newest three are kept
+          # EA-8 R2-03: two restore points, each for one thing. This tar is for files only. It leaves out:
+          #   - the live SQLite file and its -wal/-shm: read while the site is still up, they could be torn. The
+          #     database restore point is the integrity-checked press:backup-database copy taken in maintenance mode
+          #     (storage/backups/press-*.sqlite);
+          #   - storage/backups: those copies already sit on the host, newest 14 kept;
+          #   - storage/app (uploads): untracked files that `git reset --hard` never touches.
           BACKUP="$HOME/dot-press-$MODE-$STAMP.tgz"
-          tar czf "$BACKUP" --exclude=./vendor --exclude=./node_modules --exclude=./storage/logs --exclude=./public/build --exclude=./public/build.incoming .
+          tar czf "$BACKUP" --exclude=./vendor --exclude=./node_modules --exclude=./storage/logs --exclude=./storage/backups \
+            --exclude=./storage/app --exclude='./database/*.sqlite*' --exclude=./public/build --exclude=./public/build.incoming .
           chmod 600 "$BACKUP"
           ls -1t "$HOME"/dot-press-*.tgz | tail -n +4 | xargs -r rm -f
-          echo "== Rollback copy: $BACKUP ($(du -h "$BACKUP" | cut -f1))  [restore: stop writes, tar xzf it over $DEPLOY_PATH]"
+          echo "== Code rollback copy: $BACKUP ($(du -h "$BACKUP" | cut -f1))  [files only; restore: tar xzf it over $DEPLOY_PATH]"
+
+          # The newest integrity-checked database copy: the database restore point.
+          db_restore_point() { ls -1t storage/backups/press-*.sqlite 2>/dev/null | head -1 || true; }
+          restore_points() {
+            local DBCOPY
+            DBCOPY="$(db_restore_point)"
+            echo "Restore points: FILES = $BACKUP (tar xzf it over $DEPLOY_PATH; it holds no database, uploads or backups). DATABASE = ${DBCOPY:-none found in storage/backups} (only if the schema or data must go back: keep the site down, delete database/database.sqlite-wal and -shm, then cp that file over database/database.sqlite)."
+          }
 
           # A failure leaves the site exactly as it is -- DOWN if maintenance
-          # mode had started -- and says which, with the way back.
-          trap 'if [ -f storage/framework/down ]; then echo "::error::The deploy failed AFTER maintenance mode started. The site was left DOWN on purpose. Rollback copy: $BACKUP. Inspect with server-logs.yml and run again, or restore the copy and run: php artisan up"; else echo "::error::The deploy failed BEFORE maintenance mode started; the site is still serving the previous release. Rollback copy: $BACKUP."; fi' ERR
+          # mode had started -- and says which, with both ways back.
+          on_deploy_failure() {
+            if [ -f storage/framework/down ]; then
+              echo "::error::The deploy failed AFTER maintenance mode started. The site was left DOWN on purpose. Inspect with server-logs.yml and run again, or restore and run: php artisan up. $(restore_points)"
+            else
+              echo "::error::The deploy failed BEFORE maintenance mode started; the site is still serving the previous release and the database was not changed. $(restore_points)"
+            fi
+          }
+          trap on_deploy_failure ERR
 
           # Git hooks on the host never run during a release. The Forms host's old
           # checkout carried a Git LFS post-checkout hook but no git-lfs, so its
@@ -300,7 +322,7 @@ jobs:
             if [ "$MODE" = "deploy" ]; then
               if ! $PHP artisan press:backup-database --keep=14; then
                 $PHP artisan up || true
-                echo "::error::The database copy before this release failed, so the release stopped before changing anything. The previous release is back up. Rollback copy: $BACKUP. Read server-logs.yml, fix the cause and run again."
+                echo "::error::The database copy before this release failed, so the release stopped before changing anything. The previous release is back up. Code rollback copy: $BACKUP. Read server-logs.yml, fix the cause and run again."
                 exit 1
               fi
             fi
@@ -411,6 +433,12 @@ jobs:
           echo "== Pending migrations:"
           $PHP artisan migrate:status --pending 2>&1 | tail -25 || true
           if [ "$MIGRATE" = "yes" ]; then
+            # A takeover that migrates has not taken the database copy above (that runs in deploy mode, with the
+            # release that was live). The code tar holds no database, so take the checked copy now, before the schema
+            # changes. A failure here fires the trap with the site still down.
+            if [ "$MODE" = "adopt" ]; then
+              $PHP artisan press:backup-database --keep=14
+            fi
             $PHP artisan migrate --force
           else
             echo "== Migrations NOT run (takeover). Read the list above; the next confirm=deploy runs them, or re-run with migrate=migrate."
@@ -470,7 +498,7 @@ jobs:
 
           $PHP artisan up
           trap - ERR
-          echo "== Deployed: $(git rev-parse --short HEAD)"
+          echo "== Deployed: $(git rev-parse --short HEAD). Code rollback copy: $BACKUP. Database copy: $(db_restore_point)"
           DEPLOY
 
       - name: Install the scheduler cron line
