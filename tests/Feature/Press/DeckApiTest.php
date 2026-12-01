@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Press;
 
+use App\Models\Asset;
 use App\Models\Deck;
 use App\Models\DeckActivity;
 use App\Models\Project;
@@ -60,6 +61,25 @@ class DeckApiTest extends TestCase
         $this->assertSame('#111827', $deck->json('theme.c.ink'));
 
         $this->actingAs($user)->postJson('/api/decks', ['title' => 'T', 'theme' => ['c' => ['accent' => 'javascript:1']]])->assertStatus(422);
+    }
+
+    public function test_a_theme_naming_another_teams_asset_is_refused(): void
+    {
+        $user = $this->owner();
+        $stranger = $this->owner();
+        $mine = $this->deckFor($user)->project;
+        $theirs = $this->deckFor($stranger)->project;
+        $asset = fn (Project $project) => Asset::create(['project_id' => $project->id, 'uploaded_by' => $project->user_id, 'disk' => 'local', 'path' => 'p/'.uniqid().'.png', 'original_name' => 'bg.png', 'mime_type' => 'image/png', 'size' => 4, 'kind' => 'image']);
+        $foreign = $asset($theirs);
+        $own = $asset($mine);
+        $theme = fn (int $id) => ['name' => 'Pic', 'bg' => ['img' => ['asset' => $id]]];
+
+        $this->actingAs($user)->postJson('/api/decks', ['title' => 'T', 'theme' => $theme($foreign->id)])->assertStatus(422);
+        $this->actingAs($user)->postJson('/api/decks', ['title' => 'T', 'project_id' => $mine->id, 'theme' => $theme($foreign->id)])->assertStatus(422);
+        $this->assertSame(0, Deck::query()->withoutGlobalScopes()->where('title', 'T')->count());
+
+        $created = $this->actingAs($user)->postJson('/api/decks', ['title' => 'Own', 'project_id' => $mine->id, 'theme' => $theme($own->id)])->assertCreated();
+        $this->assertSame($own->id, $created->json('theme.bg.img.asset'));
     }
 
     public function test_a_template_key_is_ignored_without_a_template_library(): void
