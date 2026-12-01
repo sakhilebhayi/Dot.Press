@@ -22,6 +22,28 @@ class AccessProjectsTest extends AccessTestCase
         $this->putJson("/api/projects/{$this->project->id}", ['name' => 'Mine now'])->assertForbidden();
     }
 
+    public function test_an_outside_collaborator_sees_no_project_settings(): void
+    {
+        $this->project->forceFill(['description' => 'Confidential roadmap', 'settings' => ['theme' => 'secret-brand']])->save();
+        $sharee = $this->sharedWith('viewer');
+
+        $show = $this->actingAs($sharee)->getJson("/api/projects/{$this->project->id}")->assertOk();
+        $this->assertSame(['id', 'name', 'decks'], array_keys($show->json()));
+        $this->assertSame('Board', $show->json('name'));
+        $this->assertSame(['Quarterly deck'], array_column($show->json('decks'), 'title'));
+
+        $listed = collect($this->getJson('/api/projects')->assertOk()->json('data'))->firstWhere('id', $this->project->id);
+        $this->assertSame(['id' => $this->project->id, 'name' => 'Board'], $listed);
+        $this->assertStringNotContainsString('Confidential roadmap', $this->getJson('/api/projects')->getContent());
+        $this->assertStringNotContainsString('secret-brand', $show->getContent());
+
+        // Team members keep the full record.
+        $this->actingAs($this->viewer)->getJson("/api/projects/{$this->project->id}")->assertOk()
+            ->assertJsonPath('description', 'Confidential roadmap')->assertJsonPath('team_id', $this->team->id);
+        $mine = collect($this->getJson('/api/projects')->json('data'))->firstWhere('id', $this->project->id);
+        $this->assertSame('Confidential roadmap', $mine['description']);
+    }
+
     public function test_an_outsider_without_a_share_does_not_see_the_project(): void
     {
         $this->actingAs($this->outsider)->getJson("/api/projects/{$this->project->id}")->assertNotFound();
