@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\BackupSqliteDatabase;
 use Illuminate\Support\Facades\Schedule;
 use Tests\TestCase;
 
@@ -33,12 +34,14 @@ class BackupSqliteDatabaseTest extends TestCase
             touch($backups."/press-{$day}.sqlite");
         }
 
+        $this->travelTo(now()->setTime(10, 15, 30));
         $this->artisan('press:backup-database', ['--keep' => 2])
-            ->expectsOutputToContain('Backup written to')
+            ->expectsOutputToContain('integrity_check ok')
             ->assertSuccessful();
 
-        $today = $backups.'/press-'.now()->format('Y-m-d').'.sqlite';
+        $today = $backups.'/press-'.now()->format('Y-m-d').'-101530.sqlite';
         $this->assertFileExists($today);
+        $this->assertSame([], glob($backups.'/*.partial') ?: []);
 
         $copy = new \SQLite3($today, SQLITE3_OPEN_READONLY);
         $this->assertSame('kept', $copy->querySingle('select name from t'));
@@ -47,6 +50,60 @@ class BackupSqliteDatabaseTest extends TestCase
         $remaining = array_map('basename', glob($backups.'/press-*.sqlite') ?: []);
         sort($remaining);
         $this->assertSame(['press-2020-01-03.sqlite', basename($today)], $remaining);
+    }
+
+    /**
+     * EA-2 (O-01): the deploy runs this before migrating and stops when it fails, so a copy that does not pass
+     * PRAGMA integrity_check must fail the command, leave nothing behind and never prune the older, good copies.
+     */
+    public function test_a_copy_that_fails_the_integrity_check_fails_the_command_and_keeps_older_copies(): void
+    {
+        $dir = sys_get_temp_dir().'/press-backup-'.uniqid();
+        mkdir($dir.'/backups', 0777, true);
+        $db = $dir.'/database.sqlite';
+
+        $source = new \SQLite3($db);
+        $source->exec('create table t (id integer primary key, name text)');
+        $source->exec('create index t_name on t (name)');
+        for ($i = 0; $i < 50; $i++) {
+            $source->exec("insert into t (name) values ('row{$i}')");
+        }
+        $root = (int) $source->querySingle("select rootpage from sqlite_master where name = 't_name'");
+        $pageSize = (int) $source->querySingle('pragma page_size');
+        $source->close();
+
+        // Overwrite the cell area at the end of the index page: the file opens, but it is malformed.
+        $handle = fopen($db, 'r+b');
+        fseek($handle, $root * $pageSize - 600);
+        fwrite($handle, str_repeat("\xAB", 600));
+        fclose($handle);
+
+        config()->set('database.default', 'sqlite');
+        config()->set('database.connections.sqlite.database', $db);
+        $this->app->useStoragePath($dir);
+
+        foreach (['2020-01-01', '2020-01-02', '2020-01-03'] as $day) {
+            touch($dir."/backups/press-{$day}.sqlite");
+        }
+
+        $this->artisan('press:backup-database', ['--keep' => 1])
+            ->expectsOutputToContain('integrity_check')
+            ->assertFailed();
+
+        $left = array_map('basename', glob($dir.'/backups/*') ?: []);
+        sort($left);
+        $this->assertSame(['press-2020-01-01.sqlite', 'press-2020-01-02.sqlite', 'press-2020-01-03.sqlite'], $left);
+    }
+
+    public function test_the_integrity_check_reads_ok_for_a_sound_file(): void
+    {
+        $file = sys_get_temp_dir().'/press-sound-'.uniqid().'.sqlite';
+        $db = new \SQLite3($file);
+        $db->exec('create table t (id integer primary key)');
+        $db->close();
+
+        $this->assertSame('ok', BackupSqliteDatabase::integrity($file));
+        @unlink($file);
     }
 
     public function test_it_does_nothing_for_an_in_memory_database(): void

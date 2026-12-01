@@ -4,7 +4,9 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use PDO;
 use SQLite3;
+use Throwable;
 
 /**
  * Nightly copy of the production SQLite file, same shape as Dot.Central's
@@ -13,6 +15,13 @@ use SQLite3;
  * the command is a no-op on any other database driver. The copy lands in
  * storage/backups, outside the web root; copying it off the host is a
  * separate step (see the deploy README).
+ *
+ * EA-2 (O-01): the deploy also runs it after maintenance mode starts and
+ * before `migrate --force`, and stops if it fails. Each copy is written to a
+ * .partial file, checked with PRAGMA integrity_check (through PDO, because
+ * the host may have no sqlite3 binary) and only then renamed into place, so
+ * a damaged copy never replaces or prunes a good one. Copies are named by
+ * date and time, so two deploys on one day keep two copies.
  */
 class BackupSqliteDatabase extends Command
 {
@@ -44,33 +53,67 @@ class BackupSqliteDatabase extends Command
             return self::FAILURE;
         }
 
-        $target = $directory.'/press-'.now()->format('Y-m-d').'.sqlite';
+        $target = $directory.'/press-'.now()->format('Y-m-d-His').'.sqlite';
+        $partial = $target.'.partial';
+        @unlink($partial);
 
         DB::connection('sqlite')->getPdo();
 
         if (class_exists(SQLite3::class)) {
             $from = new SQLite3($source, SQLITE3_OPEN_READONLY);
-            $to = new SQLite3($target);
+            $to = new SQLite3($partial);
             $copied = $from->backup($to);
             $to->close();
             $from->close();
 
             if (! $copied) {
+                @unlink($partial);
                 $this->error('SQLite backup API reported failure.');
 
                 return self::FAILURE;
             }
-        } elseif (! copy($source, $target)) {
-            $this->error("Could not copy {$source} to {$target}.");
+        } elseif (! copy($source, $partial)) {
+            @unlink($partial);
+            $this->error("Could not copy {$source} to {$partial}.");
 
             return self::FAILURE;
         }
 
+        $integrity = self::integrity($partial);
+        if ($integrity !== 'ok') {
+            @unlink($partial);
+            $this->error('The copy failed PRAGMA integrity_check: '.mb_substr($integrity, 0, 500));
+
+            return self::FAILURE;
+        }
+
+        if (! rename($partial, $target)) {
+            @unlink($partial);
+            $this->error("Could not move the checked copy to {$target}.");
+
+            return self::FAILURE;
+        }
+        @chmod($target, 0600);
+
         $this->prune($directory, max(1, (int) $this->option('keep')));
 
-        $this->info('Backup written to '.$target.' ('.number_format((float) filesize($target)).' bytes)');
+        $this->info('Backup written to '.$target.' ('.number_format((float) filesize($target)).' bytes, integrity_check ok)');
 
         return self::SUCCESS;
+    }
+
+    /** The result of PRAGMA integrity_check on a SQLite file: "ok", or the problems it found (or why it could not run). */
+    public static function integrity(string $file): string
+    {
+        try {
+            $pdo = new PDO('sqlite:'.$file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $rows = $pdo->query('PRAGMA integrity_check')->fetchAll(PDO::FETCH_COLUMN);
+            $pdo = null;
+
+            return $rows === [] ? 'no answer' : implode('; ', array_map('strval', $rows));
+        } catch (Throwable $e) {
+            return 'could not be checked: '.$e->getMessage();
+        }
     }
 
     private function prune(string $directory, int $keep): void
