@@ -14,7 +14,8 @@ class DeployRollbackCopyTest extends TestCase
 {
     private function workflow(): string
     {
-        return (string) file_get_contents(base_path('.github/workflows/deploy.yml'));
+        return (string) file_get_contents(base_path('.github/workflows/deploy.yml'))
+            ."\n".(string) file_get_contents(base_path('scripts/deploy/remote-deploy.sh'));
     }
 
     /** The tar command exactly as the workflow writes it, continuation lines joined. */

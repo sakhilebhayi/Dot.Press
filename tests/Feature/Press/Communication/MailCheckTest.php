@@ -169,7 +169,8 @@ class MailCheckTest extends TestCase
 
     public function test_the_deploy_runs_the_check_strictly_and_as_a_warning(): void
     {
-        $deploy = (string) file_get_contents(base_path('.github/workflows/deploy.yml'));
+        $deploy = (string) file_get_contents(base_path('.github/workflows/deploy.yml'))
+            ."\n".(string) file_get_contents(base_path('scripts/deploy/remote-deploy.sh'));
 
         $this->assertMatchesRegularExpression('/press:mail-check --strict \|\| echo "::warning::/', $deploy);
     }
