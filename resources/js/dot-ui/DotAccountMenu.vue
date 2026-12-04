@@ -28,8 +28,9 @@ const outMethod = computed(() => (out.value && String(out.value.method).toLowerC
 
 <template>
     <div v-if="!inline" class="dh-account" data-dh-menu data-dh-account>
-        <button type="button" class="dh-account__btn" data-dh-menu-trigger aria-expanded="false" :aria-controls="id" :aria-label="name ? `${label}: ${name}` : label">
+        <button type="button" class="dh-account__btn" data-dh-menu-trigger aria-expanded="false" :aria-controls="id">
             <span class="dh-avatar" aria-hidden="true"><img v-if="avatar" :src="avatar" alt="" width="34" height="34" /><template v-else>{{ letters }}</template></span>
+            <span class="dh-sr">{{ name ? `${label}: ${name}` : label }}</span>
         </button>
         <div :id="id" class="dh-menu dh-menu--end" data-dh-menu-panel hidden>
             <div class="dh-menu__who">
