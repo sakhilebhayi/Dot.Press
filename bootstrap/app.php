@@ -3,6 +3,7 @@
 use App\Http\Middleware\CompressResponse;
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Http\Middleware\EnsurePlatformOperator;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MemoizeDeckAccess;
 use App\Http\Middleware\OwnHostIsStateful;
@@ -45,12 +46,18 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         // ...and never depends on the host's .env listing this host (see the middleware).
         $middleware->api(prepend: [OwnHostIsStateful::class]);
+        // R-81: a signed-in person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED; it does
+        // nothing without the browser session, for a guest or with a bearer token). In both groups, because the editor
+        // and the library work through /api/* with the session cookie, and always ahead of the company check, which
+        // then reads a workspace the person still has.
         // R-50: the browser's own calls stop when the current company no longer holds Dot.Press (a bearer token passes).
-        $middleware->api(append: [EnsureCompanyEntitled::class]);
+        $middleware->api(append: [FollowBusinessContext::class, EnsureCompanyEntitled::class]);
         // EA-2: retention while the scheduler's jobs are paused, after the response of a signed-in request (see it).
         $middleware->api(append: [RunInlineHousekeeping::class]);
 
         $middleware->web(append: [
+            // R-81: first of these, so the page's shared props and the company check both see what InfoDot says now.
+            FollowBusinessContext::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             // R-50: signed-in pages only; public and shared links are untouched (see the middleware).

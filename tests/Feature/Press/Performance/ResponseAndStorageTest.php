@@ -64,8 +64,9 @@ class ResponseAndStorageTest extends TestCase
     public function test_the_indexes_migration_can_be_undone_and_run_again(): void
     {
         // R-54: the newest migrations are the package's dotsso tables and users.infodot_user_uuid; EA-5 added its index
-        // migration, EA-4 the users' email preferences and EA-8 the change-log prune index after them, so the step is 7.
-        $this->artisan('migrate:rollback', ['--step' => 7])->assertSuccessful();
+        // migration, EA-4 the users' email preferences and EA-8 the change-log prune index after them, and R-81 the
+        // Connect package's dotconnect_events table (the newest), so the step is 8.
+        $this->artisan('migrate:rollback', ['--step' => 8])->assertSuccessful();
         $this->assertFalse(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
         $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_project_id_size_index'));
         $this->assertFalse(Schema::hasIndex('slides', 'slides_deck_order_index'));
@@ -100,7 +101,8 @@ class ResponseAndStorageTest extends TestCase
      */
     public function test_index_migrations_never_drop_an_index_they_did_not_make(): void
     {
-        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+        // R-81: one more step than before, for the Connect package's dotconnect_events table, now the newest migration.
+        $this->artisan('migrate:rollback', ['--step' => 4])->assertSuccessful();
         $this->assertFalse(Schema::hasIndex('assets', ['project_id', 'size']));
         $this->assertFalse(Schema::hasIndex('deck_changes', ['created_at', 'deck_id']));
 
@@ -113,7 +115,7 @@ class ResponseAndStorageTest extends TestCase
         $this->assertFalse(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
         $this->assertTrue(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'));
 
-        $this->artisan('migrate:rollback', ['--step' => 3])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--step' => 4])->assertSuccessful();
         $this->assertTrue(Schema::hasIndex('assets', 'assets_project_id_size_index'), 'the hand-made index survives');
         $this->assertTrue(Schema::hasIndex('deck_changes', 'deck_changes_created_at_deck_id_index'));
         $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'), 'what EA-5 made is dropped');
