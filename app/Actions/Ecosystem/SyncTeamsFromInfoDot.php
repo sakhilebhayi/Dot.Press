@@ -29,8 +29,15 @@ class SyncTeamsFromInfoDot
 {
     /**
      * @param  array<string, mixed>  $identity  the redeem response
+     * @param  bool  $followActive  what belongs to a sign-in: the company InfoDot says is active becomes the current
+     *                              team, and a person standing in a refused company is moved off it (R-81: false when
+     *                              the same rules are applied during a session, where the person stays where they are
+     *                              working)
+     * @param  bool  $revoke  detach the person from companies InfoDot no longer lists (R-81: false when the caller
+     *                        hands each of those to ApplyInfoDotMembershipChange instead, the removal InfoDot's
+     *                        membership webhook already uses, so a removal is made and recorded one way)
      */
-    public function __invoke(User $user, array $identity): void
+    public function __invoke(User $user, array $identity, bool $followActive = true, bool $revoke = true): void
     {
         $listed = collect($identity['teams'] ?? [])
             ->filter(fn ($t) => is_array($t) && filled($t['uuid'] ?? null) && ! ($t['personal'] ?? false))
@@ -38,14 +45,20 @@ class SyncTeamsFromInfoDot
 
         $admitted = $listed->filter(fn ($t) => self::admits($t));
 
-        DB::transaction(function () use ($user, $listed, $admitted, $identity) {
+        DB::transaction(function () use ($user, $listed, $admitted, $identity, $followActive, $revoke) {
             foreach ($admitted as $uuid => $info) {
                 $this->apply($user, (string) $uuid, $info);
                 $this->forgetCachedTeams($user);
             }
 
-            $this->revoke($user, $listed->keys()->all());
+            if ($revoke) {
+                $this->revoke($user, $listed->keys()->all());
+            }
             $this->forgetCachedTeams($user);
+
+            if (! $followActive) {
+                return;
+            }
 
             $active = $identity['current_team_uuid'] ?? null;
             $team = $active && $admitted->has($active) ? Team::where('infodot_team_uuid', $active)->first() : null;
