@@ -15,5 +15,8 @@ return [
     ],
 
     // This platform's scheduled jobs that send email or notifications (matched against the command or name).
-    'essential' => [],
+    'essential' => [
+        // Digital office, O5: tells each company's InfoDot office which reviews and comments wait (it notifies the people there).
+        'press-report-activity',
+    ],
 ];
