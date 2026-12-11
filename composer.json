@@ -90,6 +90,14 @@
         "optimize-autoloader": true,
         "preferred-install": "dist",
         "sort-packages": true,
+        "audit": {
+            "ignore": {
+                "PKSA-ybct-gykg-xdnd": "laravel/boost 2.5.3 is development-only (laravel/boost and the laravel/mcp it pulls in); production installs with --no-dev and the app uses no MCP client. Owner approved 2026-12-11 with the Laravel patch plan. Remove when boost moves past 2.5.5.",
+                "PKSA-dy2g-9q4m-kp74": "laravel/mcp 0.9 is development-only (laravel/boost and the laravel/mcp it pulls in); production installs with --no-dev and the app uses no MCP client. Owner approved 2026-12-11 with the Laravel patch plan. Remove when boost allows laravel/mcp 1.2.1.",
+                "PKSA-88pq-9bwm-q4nh": "laravel/mcp 0.9.1 is development-only (laravel/boost and the laravel/mcp it pulls in); production installs with --no-dev and the app uses no MCP client. Owner approved 2026-12-11 with the Laravel patch plan. Remove with the boost update.",
+                "PKSA-5q4v-xk3h-245g": "laravel/mcp 0.9.1 is development-only (laravel/boost and the laravel/mcp it pulls in); production installs with --no-dev and the app uses no MCP client. Owner approved 2026-12-11 with the Laravel patch plan. Remove with the boost update."
+            }
+        },
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true

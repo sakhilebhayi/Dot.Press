@@ -45,6 +45,8 @@ Schedule::command(PruneDeckChanges::class)->dailyAt('03:20')->name('press-prune-
 
 // Export files live for 24 hours; this removes them and tidies the history.
 Schedule::command(PruneDeckExports::class)->hourly()->name('press-exports-prune')->onOneServer();
+// Digital office, O5: pending reviews and open comments, sent to each company's InfoDot office every hour.
+Schedule::command('press:report-activity')->hourlyAt(31)->name('press-report-activity')->withoutOverlapping(30)->onOneServer();
 
 // Old plain-JSON version snapshots are packed a few at a time (new ones are packed when they are written).
 Schedule::command(CompressDeckVersions::class)->dailyAt('03:40')->name('press-versions-compress')->onOneServer();
