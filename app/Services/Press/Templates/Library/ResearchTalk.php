@@ -21,6 +21,7 @@ final class ResearchTalk implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'rule',
             'icon' => 'search',
+            'standard' => ['stages' => ['start', 'grow']],
         ];
     }
 

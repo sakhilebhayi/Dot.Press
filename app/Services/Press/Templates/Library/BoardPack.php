@@ -21,6 +21,7 @@ final class BoardPack implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 400, 'ease' => 'out'],
             'cover' => 'rule',
             'icon' => 'scale',
+            'standard' => ['stages' => ['manage', 'grow']],
         ];
     }
 

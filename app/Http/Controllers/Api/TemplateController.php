@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Team;
+use App\Models\User;
+use App\Services\InfoDot\CompanyJourney;
 use App\Services\Press\TemplateLibrary;
 use App\Services\Press\TemplateUses;
 use Illuminate\Http\JsonResponse;
@@ -45,7 +48,33 @@ class TemplateController extends Controller
         $user = $request->user();
 
         return response()->json(['data' => $data, 'categories' => $categories,
-            'recent' => $user ? app(TemplateUses::class)->recent($user->id, $user->current_team_id) : []]);
+            'recent' => $user ? app(TemplateUses::class)->recent($user->id, $user->current_team_id) : [],
+            'for_you' => $user ? $this->forYou($user) : null]);
+    }
+
+    /**
+     * "For your business": the decks for the company's InfoDot journey stage, and why. Null when the stage is not known
+     * (Connect off, a personal team, an account or company not linked, InfoDot out of reach).
+     *
+     * @return array{company: string, stage: string, stage_name: string, level: int|null, level_name: string|null, about: string, templates: list<string>}|null
+     */
+    private function forYou(User $user): ?array
+    {
+        $team = $user->currentTeam;
+        if (! $team instanceof Team) {
+            return null;
+        }
+        $journey = app(CompanyJourney::class)->for($user, $team);
+        if ($journey === null) {
+            return null;
+        }
+        $templates = TemplateLibrary::forStage($journey['stage']);
+
+        return $templates === [] ? null : $journey + [
+            'company' => (string) $team->name,
+            'about' => CompanyJourney::STAGES[$journey['stage']],
+            'templates' => $templates,
+        ];
     }
 
     /**

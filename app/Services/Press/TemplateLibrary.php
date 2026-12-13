@@ -70,6 +70,27 @@ final class TemplateLibrary
     }
 
     /** @return ?array<string, mixed> */
+    /**
+     * "For your business" (connected template library T5): the decks tagged for an InfoDot journey stage. Those made for
+     * that stage alone first, then by category in the gallery's order (so an industry deck never leads), then library order.
+     *
+     * @return list<string> template keys
+     */
+    public static function forStage(string $stage, int $limit = 3): array
+    {
+        $order = array_flip(array_keys(self::CATEGORIES));
+        $rank = [];
+        foreach (self::all() as $i => $t) {
+            $stages = $t['standard']['stages'] ?? [];
+            if (in_array($stage, $stages, true)) {
+                $rank[$t['key']] = [count($stages), $order[$t['category']] ?? 99, $i];
+            }
+        }
+        asort($rank);
+
+        return array_slice(array_keys($rank), 0, $limit);
+    }
+
     public static function find(string $key): ?array
     {
         return self::metadata()[$key] ?? null;

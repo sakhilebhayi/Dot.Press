@@ -21,6 +21,7 @@ final class MiningProduction implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 300, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'pickaxe',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

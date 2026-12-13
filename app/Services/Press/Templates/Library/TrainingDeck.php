@@ -21,6 +21,7 @@ final class TrainingDeck implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 300, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'lightbulb',
+            'standard' => ['stages' => ['manage', 'grow']],
         ];
     }
 

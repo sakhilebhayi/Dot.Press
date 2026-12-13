@@ -21,6 +21,7 @@ final class FinancialReview implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'rule',
             'icon' => 'money',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

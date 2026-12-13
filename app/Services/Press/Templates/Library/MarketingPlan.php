@@ -21,6 +21,7 @@ final class MarketingPlan implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 400, 'ease' => 'out'],
             'cover' => 'split',
             'icon' => 'target',
+            'standard' => ['stages' => ['start', 'grow']],
         ];
     }
 

@@ -21,6 +21,7 @@ final class SalesProposal implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 400, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'handshake',
+            'standard' => ['stages' => ['start', 'manage']],
         ];
     }
 

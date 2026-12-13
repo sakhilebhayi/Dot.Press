@@ -21,6 +21,7 @@ final class BudgetPresentation implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'percent',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 
