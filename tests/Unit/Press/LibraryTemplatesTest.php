@@ -28,12 +28,12 @@ class LibraryTemplatesTest extends TestCase
         return $out;
     }
 
-    public function test_the_library_has_sixteen_to_twenty_templates_in_every_category(): void
+    public function test_the_library_has_sixteen_to_twenty_four_templates_in_every_category(): void
     {
         $all = TemplateLibrary::all();
 
         $this->assertGreaterThanOrEqual(16, count($all));
-        $this->assertLessThanOrEqual(20, count($all));
+        $this->assertLessThanOrEqual(24, count($all), 'the connected template library adds announcement, milestone, recruitment and campaign decks');
         $this->assertSame(array_unique(array_column($all, 'key')), array_column($all, 'key'));
 
         $perCategory = array_count_values(array_column($all, 'category'));
@@ -41,7 +41,7 @@ class LibraryTemplatesTest extends TestCase
             $this->assertGreaterThanOrEqual(3, $perCategory[$category] ?? 0, $category);
         }
         $names = implode('|', array_column($all, 'key'));
-        foreach (['executive-summary', 'board-pack', 'quarterly-business-review', 'strategy', 'sales-proposal', 'product-launch', 'marketing-plan', 'investor-pitch', 'financial-review', 'budget-presentation', 'training-deck', 'lesson', 'workshop', 'research-talk', 'mining-production-performance', 'safety-briefing', 'project-status-update', 'engineering-proposal', 'construction-progress', 'manufacturing-performance'] as $expected) {
+        foreach (['executive-summary', 'board-pack', 'quarterly-business-review', 'strategy', 'sales-proposal', 'product-launch', 'marketing-plan', 'investor-pitch', 'financial-review', 'budget-presentation', 'training-deck', 'lesson', 'workshop', 'research-talk', 'mining-production-performance', 'safety-briefing', 'project-status-update', 'engineering-proposal', 'construction-progress', 'manufacturing-performance', 'company-announcement'] as $expected) {
             $this->assertStringContainsString($expected, $names);
         }
     }
@@ -49,7 +49,7 @@ class LibraryTemplatesTest extends TestCase
     public function test_the_metadata_is_complete(): void
     {
         foreach (TemplateLibrary::all() as $t) {
-            foreach (['key', 'name', 'category', 'category_name', 'blurb', 'narrative', 'slides', 'sections', 'theme', 'aspect', 'tags'] as $field) {
+            foreach (['key', 'name', 'category', 'category_name', 'blurb', 'narrative', 'slides', 'sections', 'theme', 'aspect', 'tags', 'standard'] as $field) {
                 $this->assertArrayHasKey($field, $t, $t['key']);
             }
             $this->assertGreaterThanOrEqual(8, $t['slides'], $t['key']);
@@ -64,6 +64,35 @@ class LibraryTemplatesTest extends TestCase
         }
         $this->assertNull(TemplateLibrary::find('nope'));
         $this->assertSame(['theme' => null, 'sections' => [], 'slides' => []], TemplateLibrary::build('nope'));
+    }
+
+    public function test_every_template_carries_the_connected_library_standard(): void
+    {
+        foreach (TemplateLibrary::all() as $t) {
+            $standard = $t['standard'];
+            $this->assertSame(TemplateLibrary::STANDARD, array_keys($standard), $t['key']);
+            $this->assertMatchesRegularExpression('/^\d+\.\d+$/', $standard['version']);
+            $this->assertSame('published', $standard['status']);
+            $this->assertArrayHasKey($standard['jurisdiction'], TemplateLibrary::JURISDICTIONS);
+            $this->assertContains($standard['qa_status'], ['tested', 'untested']);
+            $this->assertLessThan($standard['review_due_on'], $standard['reviewed_on']);
+            $this->assertSame([], array_diff($standard['stages'], TemplateLibrary::STAGES), $t['key']);
+            foreach ($standard['processes'] as $slug) {
+                $this->assertMatchesRegularExpression('/^[a-z0-9]+(-[a-z0-9]+)*$/', $slug);
+            }
+            $this->assertTrue($standard['sample_data'], $t['key'].' holds example words for the business to replace');
+        }
+
+        $announcement = TemplateLibrary::find('company-announcement')['standard'];
+        $this->assertSame(['appointing-a-manager-or-supervisor', 'setting-up-departments-as-the-business-grows'], $announcement['processes']);
+        $this->assertSame(['grow'], $announcement['stages']);
+        $this->assertSame('any', TemplateLibrary::find('product-launch')['standard']['jurisdiction'], 'a deck names only what differs');
+    }
+
+    public function test_a_deck_cannot_add_keys_to_the_standard(): void
+    {
+        $this->assertSame(TemplateLibrary::STANDARD, array_keys(TemplateLibrary::standard(['owner' => 'Someone', 'colour' => 'red'])));
+        $this->assertSame('Someone', TemplateLibrary::standard(['owner' => 'Someone'])['owner']);
     }
 
     public function test_the_library_uses_a_spread_of_themes_and_covers(): void

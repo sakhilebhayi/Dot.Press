@@ -158,6 +158,16 @@ export function normalizeTemplates(res) {
     }));
 }
 
+/**
+ * A link may name one template (/dashboard?new=1&template=key, as an InfoDot process step does). Returns the list with
+ * that template first and the template itself, or the list unchanged and null when the key names nothing. Never creates.
+ */
+export function pinTemplate(list, key) {
+  const k = typeof key === 'string' ? key.trim() : '';
+  const picked = k ? list.find((t) => t.id === k) || null : null;
+  return { list: picked ? [picked, ...list.filter((t) => t !== picked)] : list, picked };
+}
+
 /** The category chips of the template gallery, in the order the server sent them, only those that hold a template. */
 export function templateCategories(list, categories = []) {
   const counts = new Map();

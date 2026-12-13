@@ -44,8 +44,10 @@ const loading = ref(true);
 const loadError = ref('');
 const continueRow = ref(props.landing.featured || null);
 watch(() => props.landing.featured, (row) => { continueRow.value = row || null; });
-// The primary action is a real address (/dashboard?new=1): arriving on it opens the New sheet.
-const newOpen = ref(props.canCreate && params.get('new') === '1');
+// The primary action is a real address (/dashboard?new=1): arriving on it opens the New sheet. A link that names a
+// template (&template=key, from an InfoDot process step) opens the sheet on that template; nothing is made until a click.
+const pickTemplate = params.get('template') || '';
+const newOpen = ref(props.canCreate && (params.get('new') === '1' || pickTemplate !== ''));
 const renamingId = ref(null);
 const confirm = ref(null); // {row, busy}
 const focusIndex = ref(0);
@@ -307,7 +309,7 @@ const emptyText = computed(() => (filter.value !== null || q.value.trim() || pro
             </footer>
         </template>
 
-        <NewDeckSheet v-if="newOpen" :themes="themes" :ai="ai" @close="newOpen = false" />
+        <NewDeckSheet v-if="newOpen" :themes="themes" :ai="ai" :pick="pickTemplate" @close="newOpen = false" />
         <ConfirmDialog
             v-if="confirm" title="Delete for good?" :body="`&quot;${confirm.row.title}&quot; and all its slides will be deleted. This cannot be undone.`" confirm="Delete permanently" :busy="confirm.busy"
             @confirm="deleteForever" @cancel="confirm = null"

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, templateCategories, landingCopy } from '../libraryModel.js';
+import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, pinTemplate, templateCategories, landingCopy } from '../libraryModel.js';
 
 const NOW = Date.parse('2026-11-07T12:00:00');
 
@@ -121,4 +121,17 @@ test('landingCopy survives a missing name or company', () => {
   assert.match(bare.nothing, /^Nothing to open yet\./);
   assert.equal(landingCopy().welcome, 'Welcome.');
   assert.equal(landingCopy({}, { title: '  ', last_opened_at: 'x' }).headline, 'You were last in an untitled presentation.');
+});
+
+test('pinTemplate puts a template named by a link first and never invents one', () => {
+  const list = [{ id: 'executive-summary' }, { id: 'company-announcement' }, { id: 'lesson' }];
+  const pinned = pinTemplate(list, 'company-announcement');
+  assert.deepEqual(pinned.list.map((t) => t.id), ['company-announcement', 'executive-summary', 'lesson']);
+  assert.equal(pinned.picked.id, 'company-announcement');
+  for (const key of ['nope', '', '  ', null, undefined, 42]) {
+    const none = pinTemplate(list, key);
+    assert.equal(none.picked, null);
+    assert.strictEqual(none.list, list, 'an unknown key leaves the list as it was');
+  }
+  assert.equal(pinTemplate(list, ' lesson ').picked.id, 'lesson');
 });

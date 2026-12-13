@@ -23,6 +23,24 @@ final class TemplateLibrary
         'operations' => 'Operations and industry',
     ];
 
+    /** The connected template library standard (InfoDot #514, T1): the same keys, in this order, on every platform. */
+    public const STANDARD = ['version', 'status', 'owner', 'reviewed_on', 'review_due_on', 'jurisdiction', 'qa_status', 'processes', 'stages', 'notice', 'sample_data'];
+
+    public const JURISDICTIONS = ['ZA' => 'South Africa', 'any' => 'Any country'];
+
+    public const STAGES = ['start', 'manage', 'grow'];
+
+    /**
+     * What every built-in deck carries unless its meta() says otherwise. sample_data is true: every deck holds example
+     * words, names and figures for the business to replace.
+     *
+     * @var array<string, mixed>
+     */
+    private const STANDARD_DEFAULTS = [
+        'version' => '1.0', 'status' => 'published', 'owner' => 'InfoDot library', 'reviewed_on' => '2026-12-13', 'review_due_on' => '2027-12-13',
+        'jurisdiction' => 'any', 'qa_status' => 'tested', 'processes' => [], 'stages' => [], 'notice' => null, 'sample_data' => true,
+    ];
+
     /** @var array<string, array<string, mixed>>|null */
     private static ?array $meta = null;
 
@@ -33,6 +51,7 @@ final class TemplateLibrary
 
         return array_map(fn (string $name): string => $namespace.$name, [
             'ExecutiveSummary', 'BoardPack', 'QuarterlyReview', 'Strategy',
+            'CompanyAnnouncement',
             'SalesProposal', 'ProductLaunch', 'MarketingPlan',
             'InvestorPitch', 'FinancialReview', 'BudgetPresentation',
             'TrainingDeck', 'Lesson', 'Workshop', 'ResearchTalk',
@@ -41,7 +60,7 @@ final class TemplateLibrary
     }
 
     /**
-     * Gallery metadata: key, name, category, category_name, blurb, narrative, slides, theme, aspect, tags.
+     * Gallery metadata: key, name, category, category_name, blurb, narrative, slides, theme, aspect, tags, standard.
      *
      * @return list<array<string, mixed>>
      */
@@ -100,6 +119,19 @@ final class TemplateLibrary
         return null;
     }
 
+    /**
+     * The full standard of one deck: the defaults, overridden by what the deck names, in STANDARD order.
+     *
+     * @param  array<string, mixed>  $own
+     * @return array<string, mixed>
+     */
+    public static function standard(array $own): array
+    {
+        $merged = array_merge(self::STANDARD_DEFAULTS, array_intersect_key($own, self::STANDARD_DEFAULTS));
+
+        return array_merge(array_flip(self::STANDARD), $merged);
+    }
+
     /** @return array<string, array<string, mixed>> */
     private static function metadata(): array
     {
@@ -123,6 +155,7 @@ final class TemplateLibrary
                 'theme' => $m['theme'],
                 'aspect' => '16:9',
                 'tags' => $m['tags'],
+                'standard' => self::standard($m['standard'] ?? []),
             ];
         }
 
