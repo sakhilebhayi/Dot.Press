@@ -31,7 +31,8 @@ const tplQuery = ref('');
 const recentKeys = ref([]);
 const visibleTemplates = computed(() => templates.value.filter((t) => (tplFilter.value === 'all' || t.category === tplFilter.value) && matchTemplate(t, tplQuery.value)));
 const searching = computed(() => tplQuery.value.trim() !== '');
-const recent = computed(() => (searching.value || tplFilter.value !== 'all' ? [] : recentTemplates(templates.value, recentKeys.value)));
+// Hidden while searching or filtering, and when a process step suggested a template: that one leads.
+const recent = computed(() => (searching.value || tplFilter.value !== 'all' || picked.value ? [] : recentTemplates(templates.value, recentKeys.value)));
 const tplChips = computed(() => templateCategories(templates.value, tplCategories.value));
 const busy = ref(false);
 const error = ref('');
@@ -185,7 +186,7 @@ async function loadTemplates() {
     if (props.pick && templates.value.length) {
         tab.value = 'templates';
         await nextTick();
-        box.value?.querySelector('.ns-tpl.is-picked, .ns-tpl')?.focus();
+        (box.value?.querySelector('.ns-tpl.is-picked') || box.value?.querySelector('.ns-tpls--all .ns-tpl'))?.focus();
     }
 }
 // T5: a template is seen as the deck it makes before anything is made. Every slide, drawn with the template's theme.
@@ -206,7 +207,7 @@ async function openPreview(t) {
 async function closePreview() {
     previewing.value = null; pv.value = null;
     await nextTick();
-    (pvOpener?.isConnected ? pvOpener : box.value?.querySelector('.ns-tpl'))?.focus();
+    (pvOpener?.isConnected ? pvOpener : box.value?.querySelector('.ns-tpl.is-picked') || box.value?.querySelector('.ns-tpl'))?.focus();
 }
 
 async function useTemplate(t) {
@@ -403,7 +404,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                             <button type="button" class="pr-btn pr-btn--ghost pr-btn--sm ns-pv-back" @click="closePreview"><Ico name="chevronLeft" size="sm" />All templates</button>
                         </div>
                         <header class="ns-pv-head">
-                            <p class="pr-state pr-muted">{{ previewing.categoryName || 'Template' }} · {{ previewing.slides }} {{ previewing.slides === 1 ? 'slide' : 'slides' }}<template v-if="previewing.standard.place"> · {{ previewing.standard.place }}</template><template v-if="previewing.standard.version"> · Version {{ previewing.standard.version }}</template></p>
+                            <p class="pr-state pr-muted">{{ previewing.categoryName || 'Template' }} · {{ previewing.slides }} {{ previewing.slides === 1 ? 'slide' : 'slides' }}<template v-if="pv?.sections"> in {{ pv.sections }} {{ pv.sections === 1 ? 'section' : 'sections' }}</template><template v-if="previewing.standard.place"> · {{ previewing.standard.place }}</template><template v-if="previewing.standard.version"> · Version {{ previewing.standard.version }}</template></p>
                             <h3 id="ns-pv-title" class="pr-title">{{ previewing.name }}</h3>
                             <p v-if="previewing.blurb" class="ns-pv-blurb">{{ previewing.blurb }}</p>
                             <p v-if="previewing.narrative" class="pr-small pr-muted">Its line: {{ previewing.narrative }}</p>
@@ -457,7 +458,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                         <p v-if="picked && tplFilter === 'all' && !searching" class="pr-small pr-muted">The first template is the one suggested for the step you came from. Look at it, or any other, then start.</p>
                         <section class="ns-tplset" :aria-label="recent.length ? 'Every template' : undefined">
                             <h3 v-if="recent.length" class="ns-tplset-h pr-state">Every template</h3>
-                            <ul v-if="visibleTemplates.length" class="ns-tpls">
+                            <ul v-if="visibleTemplates.length" class="ns-tpls ns-tpls--all">
                                 <li v-for="t in visibleTemplates" :key="t.id">
                                     <button type="button" class="ns-tpl" :class="{ 'is-picked': picked && t.id === picked.id }" :disabled="busy" :aria-label="`Preview the template ${t.name}, ${t.slides} slides`" @click="openPreview(t)">
                                         <TemplateThumb :template-id="t.id" />

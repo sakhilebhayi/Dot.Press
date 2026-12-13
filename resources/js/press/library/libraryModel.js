@@ -191,7 +191,7 @@ export function recentTemplates(list, keys) {
 
 /**
  * GET /api/templates/{key}/slides answers {w, h, theme_data, sections, slides}. The preview draws every slide with the
- * template's theme, each under the name of the section it opens.
+ * template's theme, each under the name of the section it opens, and counts the sections for its header.
  */
 export function previewFrames(res) {
   const slides = Array.isArray(res?.slides) ? res.slides : [];
@@ -200,6 +200,7 @@ export function previewFrames(res) {
   let last = null;
   return {
     deck,
+    sections: sections.size,
     frames: slides.map((slide, i) => {
       const sec = slide.section_id && sections.has(slide.section_id) ? slide.section_id : null;
       const opens = sec !== null && sec !== last;

@@ -130,12 +130,13 @@ test('T5: recently used keeps the server order and drops what is no longer offer
 });
 
 test('T5: preview frames are every slide, numbered, each section named once where it starts', () => {
-  const { deck, frames } = previewFrames({ w: 1920, h: 1080, theme_data: { id: 't' },
+  const { deck, frames, sections } = previewFrames({ w: 1920, h: 1080, theme_data: { id: 't' },
     sections: [{ id: 's1', title: 'Why' }, { id: 's2', title: 'How' }],
     slides: [{ title: 'Cover' }, { title: 'One', section_id: 's1' }, { title: 'Two', section_id: 's1' }, { title: 'Three', section_id: 's2' }, { title: 'Odd', section_id: 'nope' }] });
   assert.deepEqual(deck, { w: 1920, h: 1080, theme: { id: 't' } });
   assert.deepEqual(frames.map((f) => [f.n, f.title, f.section]), [[1, 'Cover', ''], [2, 'One', 'Why'], [3, 'Two', ''], [4, 'Three', 'How'], [5, 'Odd', '']]);
   assert.equal(frames[0].slide.id, 'p0');
+  assert.equal(sections, 2);
   assert.deepEqual(previewFrames(null).frames, []);
 });
 
