@@ -10,7 +10,8 @@ interface Template
 {
     /**
      * key, name, category, blurb (names the narrative), narrative, theme (a ThemeLibrary id), tags, and optionally
-     * transition ({type, dir, dur, ease}), cover (band, split or rule) and icon (an id from the icon set).
+     * transition ({type, dir, dur, ease}), cover (band, split or rule), icon (an id from the icon set) and standard (only the
+     * keys of TemplateLibrary::STANDARD that differ from its defaults, such as processes and stages).
      *
      * @return array<string, mixed>
      */

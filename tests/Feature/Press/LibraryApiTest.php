@@ -88,6 +88,18 @@ class LibraryApiTest extends TestCase
         $this->assertSame(count($response->json('data')), array_sum(array_column($response->json('categories'), 'count')));
     }
 
+    public function test_the_template_list_and_one_template_carry_the_library_standard(): void
+    {
+        $list = $this->actingAs($this->owner)->getJson('/api/templates?q=announcement')->assertOk();
+        $row = collect($list->json('data'))->firstWhere('key', 'company-announcement');
+        $this->assertNotNull($row, 'the announcement deck is found by searching for it');
+        $this->assertSame(TemplateLibrary::STANDARD, array_keys($row['standard']));
+        $this->assertSame(['grow'], $row['standard']['stages']);
+
+        $one = $this->actingAs($this->owner)->getJson('/api/templates/company-announcement')->assertOk();
+        $this->assertSame('appointing-a-manager-or-supervisor', $one->json('template.standard.processes.0'));
+    }
+
     public function test_the_template_list_filters_by_category_and_search(): void
     {
         $finance = $this->actingAs($this->owner)->getJson('/api/templates?category=finance')->assertOk();

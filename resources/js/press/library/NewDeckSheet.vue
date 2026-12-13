@@ -8,13 +8,14 @@ import { createApi } from '../editor/ui/transport.js';
 import { newId } from '../editor/core/doc.js';
 import Ico from '../editor/ui/Ico.vue';
 import LazyThumb from '../editor/ui/LazyThumb.vue';
-import { SIZES, normalizeTemplates, templateCategories } from './libraryModel.js';
+import { SIZES, normalizeTemplates, pinTemplate, templateCategories } from './libraryModel.js';
 import TemplateThumb from './TemplateThumb.vue';
 import { buildOps, modeLabel, moveBeat, normalizeImport, normalizeOutline, outlineToDeck, titleFromBrief } from './outlineModel.js';
 
 const props = defineProps({
     themes: { type: Array, default: () => [] },
     ai: { type: Object, default: () => ({ mode: 'local' }) },
+    pick: { type: String, default: '' },
 });
 const emit = defineEmits(['close']);
 
@@ -24,6 +25,7 @@ const tab = ref('blank');
 const templates = ref([]);
 const tplCategories = ref([]);
 const tplFilter = ref('all');
+const picked = ref(null);
 const visibleTemplates = computed(() => (tplFilter.value === 'all' ? templates.value : templates.value.filter((t) => t.category === tplFilter.value)));
 const tplChips = computed(() => templateCategories(templates.value, tplCategories.value));
 const busy = ref(false);
@@ -168,9 +170,17 @@ async function importPptx() {
 async function loadTemplates() {
     try {
         const res = await api.get('/api/templates');
-        templates.value = normalizeTemplates(res);
+        const pinned = pinTemplate(normalizeTemplates(res), props.pick);
+        templates.value = pinned.list;
+        picked.value = pinned.picked;
         tplCategories.value = Array.isArray(res?.categories) ? res.categories : [];
     } catch { templates.value = []; }
+    // A link that named a template lands on the Templates tab, with that template first and focused. It only shows it.
+    if (props.pick && templates.value.length) {
+        tab.value = 'templates';
+        await nextTick();
+        box.value?.querySelector('.ns-tpl.is-picked, .ns-tpl')?.focus();
+    }
 }
 async function useTemplate(t) {
     if (busy.value) return;
@@ -366,10 +376,12 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                             <button type="button" class="ns-chip" :class="{ 'is-on': tplFilter === 'all' }" :aria-pressed="tplFilter === 'all'" @click="tplFilter = 'all'">All <span class="pr-state">{{ templates.length }}</span></button>
                             <button v-for="c in tplChips" :key="c.id" type="button" class="ns-chip" :class="{ 'is-on': tplFilter === c.id }" :aria-pressed="tplFilter === c.id" @click="tplFilter = c.id">{{ c.name }} <span class="pr-state">{{ c.count }}</span></button>
                         </div>
+                        <p v-if="picked && tplFilter === 'all'" class="pr-small pr-muted">The first template is the one suggested for the step you came from. Choose it, or any other, to start.</p>
                         <ul class="ns-tpls">
                             <li v-for="t in visibleTemplates" :key="t.id">
-                                <button type="button" class="ns-tpl" :disabled="busy" :aria-label="`Use the template ${t.name}, ${t.slides} slides`" @click="useTemplate(t)">
+                                <button type="button" class="ns-tpl" :class="{ 'is-picked': picked && t.id === picked.id }" :disabled="busy" :aria-label="`Use the template ${t.name}, ${t.slides} slides`" @click="useTemplate(t)">
                                     <TemplateThumb :template-id="t.id" />
+                                    <span v-if="picked && t.id === picked.id" class="ns-tpl-pick pr-state">Suggested</span>
                                     <span class="ns-tpl-n">{{ t.name }}</span>
                                     <span class="ns-tpl-b pr-small pr-muted">{{ t.blurb }}</span>
                                     <span v-if="t.slides" class="pr-state pr-muted">{{ t.slides }} slides</span>

@@ -284,4 +284,6 @@
 .ns-tpl-thumb { display: block; position: relative; width: 100%; overflow: hidden; background: var(--sheet); box-shadow: var(--sheet-shadow); }
 .ns-tpl-b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ns-tpl:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.ns-tpl.is-picked .ns-tpl-thumb { box-shadow: 0 0 0 2px var(--amber), var(--sheet-shadow); }
+.ns-tpl-pick { color: var(--amber-ink); }
 
