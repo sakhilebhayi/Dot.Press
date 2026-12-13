@@ -21,6 +21,7 @@ final class ExecutiveSummary implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 400, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'briefcase',
+            'standard' => ['stages' => ['manage', 'grow']],
         ];
     }
 

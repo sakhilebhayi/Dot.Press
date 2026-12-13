@@ -21,6 +21,7 @@ final class ProductLaunch implements Template
             'transition' => ['type' => 'push', 'dir' => 'l', 'dur' => 400, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'rocket',
+            'standard' => ['stages' => ['start', 'grow']],
         ];
     }
 

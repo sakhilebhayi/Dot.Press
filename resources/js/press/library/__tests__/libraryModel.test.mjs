@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, pinTemplate, templateCategories, landingCopy, templateStandard, matchTemplate, recentTemplates, previewFrames } from '../libraryModel.js';
+import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, pinTemplate, templateCategories, landingCopy, templateStandard, matchTemplate, recentTemplates, previewFrames, forYouRow } from '../libraryModel.js';
 
 const NOW = Date.parse('2026-11-07T12:00:00');
 
@@ -127,6 +127,16 @@ test('T5: recently used keeps the server order and drops what is no longer offer
   const list = normalizeTemplates({ data: [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }, { key: 'c', name: 'C' }] });
   assert.deepEqual(recentTemplates(list, ['c', 'gone', 'a']).map((t) => t.id), ['c', 'a']);
   assert.deepEqual(recentTemplates(list, null), []);
+});
+
+test('T5: For your business names the stage and why, and hides when there is nothing to show', () => {
+  const list = normalizeTemplates({ data: [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }] });
+  const row = forYouRow(list, { company: 'Thandi Bakery', stage: 'manage', stage_name: 'Manage', level: 3, level_name: 'Running', about: 'Running the business well every day.', templates: ['b', 'gone', 'a'] });
+  assert.deepEqual(row.templates.map((t) => t.id), ['b', 'a']);
+  assert.equal(row.reason, 'Thandi Bakery is in the Manage stage on InfoDot, level 3: Running. These templates are made for running the business well every day.');
+  assert.equal(forYouRow(list, { company: '', stage_name: 'Grow', about: '', templates: ['a'] }).reason, 'Your company is in the Grow stage on InfoDot.');
+  assert.equal(forYouRow(list, null), null);
+  assert.equal(forYouRow(list, { stage_name: 'Start', templates: ['gone'] }), null);
 });
 
 test('T5: preview frames are every slide, numbered, each section named once where it starts', () => {

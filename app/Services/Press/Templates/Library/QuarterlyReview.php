@@ -21,6 +21,7 @@ final class QuarterlyReview implements Template
             'transition' => ['type' => 'push', 'dir' => 'l', 'dur' => 450, 'ease' => 'out'],
             'cover' => 'split',
             'icon' => 'chart-bar',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

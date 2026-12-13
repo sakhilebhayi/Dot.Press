@@ -312,3 +312,4 @@
     .ns-pv-frame { grid-template-columns: 1.75em minmax(0, 1fr); }
     .ns-pv-title { margin-left: 1.75em; }
 }
+.ns-tplwhy { margin: -4px 0 2px; max-width: 60ch; }

@@ -8,7 +8,7 @@ import { createApi } from '../editor/ui/transport.js';
 import { newId } from '../editor/core/doc.js';
 import Ico from '../editor/ui/Ico.vue';
 import LazyThumb from '../editor/ui/LazyThumb.vue';
-import { SIZES, matchTemplate, normalizeTemplates, pinTemplate, previewFrames, recentTemplates, templateCategories } from './libraryModel.js';
+import { SIZES, forYouRow, matchTemplate, normalizeTemplates, pinTemplate, previewFrames, recentTemplates, templateCategories } from './libraryModel.js';
 import { SlideView } from '../render/index.js';
 import TemplateThumb from './TemplateThumb.vue';
 import { buildOps, modeLabel, moveBeat, normalizeImport, normalizeOutline, outlineToDeck, titleFromBrief } from './outlineModel.js';
@@ -31,8 +31,11 @@ const tplQuery = ref('');
 const recentKeys = ref([]);
 const visibleTemplates = computed(() => templates.value.filter((t) => (tplFilter.value === 'all' || t.category === tplFilter.value) && matchTemplate(t, tplQuery.value)));
 const searching = computed(() => tplQuery.value.trim() !== '');
-// Hidden while searching or filtering, and when a process step suggested a template: that one leads.
-const recent = computed(() => (searching.value || tplFilter.value !== 'all' || picked.value ? [] : recentTemplates(templates.value, recentKeys.value)));
+// Both rows hide while searching or filtering, and when a process step suggested a template: that one leads.
+const browsing = computed(() => !searching.value && tplFilter.value === 'all' && !picked.value);
+const recent = computed(() => (browsing.value ? recentTemplates(templates.value, recentKeys.value) : []));
+const forYouData = ref(null);
+const forYou = computed(() => (browsing.value ? forYouRow(templates.value, forYouData.value) : null));
 const tplChips = computed(() => templateCategories(templates.value, tplCategories.value));
 const busy = ref(false);
 const error = ref('');
@@ -181,6 +184,7 @@ async function loadTemplates() {
         picked.value = pinned.picked;
         tplCategories.value = Array.isArray(res?.categories) ? res.categories : [];
         recentKeys.value = Array.isArray(res?.recent) ? res.recent : [];
+        forYouData.value = res?.for_you || null;
     } catch { templates.value = []; }
     // A link that named a template lands on the Templates tab, with that template first and focused. It only shows it.
     if (props.pick && templates.value.length) {
@@ -442,6 +446,21 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                             <button v-for="c in tplChips" :key="c.id" type="button" class="ns-chip" :class="{ 'is-on': tplFilter === c.id }" :aria-pressed="tplFilter === c.id" @click="tplFilter = c.id">{{ c.name }} <span class="pr-state">{{ c.count }}</span></button>
                         </div>
 
+                        <section v-if="forYou" class="ns-tplset" aria-labelledby="ns-foryou">
+                            <h3 id="ns-foryou" class="ns-tplset-h pr-state">For your business</h3>
+                            <p class="pr-small pr-muted ns-tplwhy">{{ forYou.reason }}</p>
+                            <ul class="ns-tpls">
+                                <li v-for="t in forYou.templates" :key="`f-${t.id}`">
+                                    <button type="button" class="ns-tpl" :disabled="busy" :aria-label="`Preview the template ${t.name}, ${t.slides} slides`" @click="openPreview(t)">
+                                        <TemplateThumb :template-id="t.id" />
+                                        <span class="ns-tpl-n">{{ t.name }}</span>
+                                        <span class="ns-tpl-b pr-small pr-muted">{{ t.blurb }}</span>
+                                        <span v-if="t.slides" class="pr-state pr-muted">{{ t.slides }} slides</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </section>
+
                         <section v-if="recent.length" class="ns-tplset" aria-labelledby="ns-recent">
                             <h3 id="ns-recent" class="ns-tplset-h pr-state">Recently used</h3>
                             <ul class="ns-tpls">
@@ -456,8 +475,8 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                         </section>
 
                         <p v-if="picked && tplFilter === 'all' && !searching" class="pr-small pr-muted">The first template is the one suggested for the step you came from. Look at it, or any other, then start.</p>
-                        <section class="ns-tplset" :aria-label="recent.length ? 'Every template' : undefined">
-                            <h3 v-if="recent.length" class="ns-tplset-h pr-state">Every template</h3>
+                        <section class="ns-tplset" :aria-label="recent.length || forYou ? 'Every template' : undefined">
+                            <h3 v-if="recent.length || forYou" class="ns-tplset-h pr-state">Every template</h3>
                             <ul v-if="visibleTemplates.length" class="ns-tpls ns-tpls--all">
                                 <li v-for="t in visibleTemplates" :key="t.id">
                                     <button type="button" class="ns-tpl" :class="{ 'is-picked': picked && t.id === picked.id }" :disabled="busy" :aria-label="`Preview the template ${t.name}, ${t.slides} slides`" @click="openPreview(t)">

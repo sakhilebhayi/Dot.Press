@@ -190,6 +190,22 @@ export function recentTemplates(list, keys) {
 }
 
 /**
+ * T5 "For your business": GET /api/templates sends for_you {company, stage_name, level, level_name, about, templates}
+ * when InfoDot knows the company's journey stage. The row is those templates still offered, and the reason in InfoDot's
+ * words. Null hides the row.
+ */
+export function forYouRow(list, fy) {
+  if (!fy || typeof fy !== 'object' || !fy.stage_name) return null;
+  const templates = recentTemplates(list, fy.templates);
+  if (!templates.length) return null;
+  const company = String(fy.company || '').trim() || 'Your company';
+  const level = Number.isInteger(fy.level) && fy.level_name ? `, level ${fy.level}: ${fy.level_name}` : '';
+  const about = String(fy.about || '').trim().replace(/\.$/, '');
+  const made = about ? ` These templates are made for ${about.charAt(0).toLowerCase()}${about.slice(1)}.` : '';
+  return { templates, reason: `${company} is in the ${fy.stage_name} stage on InfoDot${level}.${made}` };
+}
+
+/**
  * GET /api/templates/{key}/slides answers {w, h, theme_data, sections, slides}. The preview draws every slide with the
  * template's theme, each under the name of the section it opens, and counts the sections for its header.
  */

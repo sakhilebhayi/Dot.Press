@@ -21,6 +21,7 @@ final class SafetyBriefing implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 250, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'hard-hat',
+            'standard' => ['stages' => ['start', 'manage']],
         ];
     }
 

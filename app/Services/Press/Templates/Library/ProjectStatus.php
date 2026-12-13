@@ -21,6 +21,7 @@ final class ProjectStatus implements Template
             'transition' => ['type' => 'push', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'split',
             'icon' => 'flag',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

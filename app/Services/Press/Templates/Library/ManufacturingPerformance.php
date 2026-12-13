@@ -21,6 +21,7 @@ final class ManufacturingPerformance implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 300, 'ease' => 'out'],
             'cover' => 'split',
             'icon' => 'factory',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

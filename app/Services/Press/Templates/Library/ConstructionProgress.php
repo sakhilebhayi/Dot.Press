@@ -21,6 +21,7 @@ final class ConstructionProgress implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'rule',
             'icon' => 'building',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

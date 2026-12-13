@@ -21,6 +21,7 @@ final class InvestorPitch implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 500, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'trending-up',
+            'standard' => ['stages' => ['start', 'grow']],
         ];
     }
 

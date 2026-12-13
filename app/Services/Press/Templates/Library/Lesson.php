@@ -21,6 +21,7 @@ final class Lesson implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 350, 'ease' => 'out'],
             'cover' => 'rule',
             'icon' => 'document',
+            'standard' => ['stages' => ['manage']],
         ];
     }
 

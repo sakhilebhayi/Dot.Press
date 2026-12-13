@@ -21,6 +21,7 @@ final class EngineeringProposal implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 300, 'ease' => 'out'],
             'cover' => 'band',
             'icon' => 'gear',
+            'standard' => ['stages' => ['manage', 'grow']],
         ];
     }
 

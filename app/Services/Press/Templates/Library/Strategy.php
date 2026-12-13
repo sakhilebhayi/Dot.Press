@@ -21,6 +21,7 @@ final class Strategy implements Template
             'transition' => ['type' => 'fade', 'dir' => 'l', 'dur' => 500, 'ease' => 'out'],
             'cover' => 'split',
             'icon' => 'compass',
+            'standard' => ['stages' => ['manage', 'grow']],
         ];
     }
 
