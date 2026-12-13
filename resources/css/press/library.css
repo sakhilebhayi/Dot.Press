@@ -287,3 +287,28 @@
 .ns-tpl.is-picked .ns-tpl-thumb { box-shadow: 0 0 0 2px var(--amber), var(--sheet-shadow); }
 .ns-tpl-pick { color: var(--amber-ink); }
 
+
+/* T5: finding a template, the recently used row, and the preview of one in the New sheet. */
+.ns-find { display: grid; gap: 6px; }
+.ns-find .pr-hint { min-height: 1.2em; margin: 0; }
+.ns-tplset { display: grid; gap: 10px; }
+.ns-tplset-h { margin: 0; color: var(--muted); text-transform: uppercase; }
+.ns-tplnone { display: grid; gap: 10px; justify-items: start; padding: 16px; border: 1px dashed var(--line); border-radius: var(--r-2); }
+.ns-tplnone p { margin: 0; }
+.ns-pv { gap: 18px; }
+.ns-pv-back { margin-left: -8px; }
+.ns-pv-head { display: grid; gap: 6px; }
+.ns-pv-head > * { margin: 0; }
+.ns-pv-blurb { max-width: 60ch; color: var(--ink-2); }
+.ns-pv-note { display: flex; gap: 10px; align-items: baseline; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--raised); font-size: var(--t-sm); color: var(--ink-2); }
+.ns-pv-slides { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.ns-pv-slide { display: grid; gap: 6px; }
+.ns-pv-sec { margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--amber-ink); text-transform: uppercase; }
+.ns-pv-slide:first-child .ns-pv-sec { border-top: 0; padding-top: 0; }
+.ns-pv-frame { display: grid; grid-template-columns: 2.25em minmax(0, 1fr); align-items: start; }
+.ns-pv-n { padding-top: 2px; color: var(--muted); }
+.ns-pv-title { margin: 0 0 0 2.25em; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+    .ns-pv-frame { grid-template-columns: 1.75em minmax(0, 1fr); }
+    .ns-pv-title { margin-left: 1.75em; }
+}

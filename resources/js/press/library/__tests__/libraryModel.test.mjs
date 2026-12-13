@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, pinTemplate, templateCategories, landingCopy } from '../libraryModel.js';
+import { FILTERS, SORTS, SIZES, relativeTime, sizeLabel, statusBead, emptyCopy, rowMove, pickSelection, footCounts, previewDeck, previewSlide, normalizeTemplates, pinTemplate, templateCategories, landingCopy, templateStandard, matchTemplate, recentTemplates, previewFrames } from '../libraryModel.js';
 
 const NOW = Date.parse('2026-11-07T12:00:00');
 
@@ -101,6 +101,42 @@ test('normalizeTemplates reads the shape GET /api/templates sends (the id is the
   assert.equal(list[1].blurb, '');
   assert.deepEqual(templateCategories(list, res.categories).map((c) => [c.id, c.count]), [['business', 1], ['education', 1]]);
   assert.deepEqual(normalizeTemplates(null), []);
+});
+
+test('T5: templates keep their tags and standard, and search matches every word anywhere a person would look', () => {
+  const [exec, lesson] = normalizeTemplates({ data: [
+    { key: 'executive-summary', name: 'Executive summary', category: 'business', category_name: 'Business and executive', blurb: 'Answer first', narrative: 'Pyramid Principle', tags: ['board', 'decision'],
+      standard: { version: '1.0', jurisdiction: 'ZA', notice: 'A starting point.', sample_data: true, stages: ['manage'] } },
+    { key: 'lesson', name: 'Lesson', category: 'education', category_name: 'Education and training', standard: { jurisdiction: 'any', sample_data: false } },
+  ] });
+  assert.deepEqual(exec.tags, ['board', 'decision']);
+  assert.deepEqual(exec.standard, { version: '1.0', place: 'South Africa', notice: 'A starting point.', sample: true, stages: ['manage'] });
+  assert.equal(lesson.standard.sample, false);
+  assert.equal(lesson.standard.place, 'Any country');
+  assert.deepEqual(templateStandard(undefined), { version: '', place: '', notice: '', sample: true, stages: [] });
+
+  assert.ok(matchTemplate(exec, ''));
+  assert.ok(matchTemplate(exec, 'pyramid'));
+  assert.ok(matchTemplate(exec, '  BOARD   answer '));
+  assert.ok(matchTemplate(exec, 'executive business'));
+  assert.ok(!matchTemplate(exec, 'board lesson'));
+  assert.ok(matchTemplate(lesson, 'education'));
+});
+
+test('T5: recently used keeps the server order and drops what is no longer offered', () => {
+  const list = normalizeTemplates({ data: [{ key: 'a', name: 'A' }, { key: 'b', name: 'B' }, { key: 'c', name: 'C' }] });
+  assert.deepEqual(recentTemplates(list, ['c', 'gone', 'a']).map((t) => t.id), ['c', 'a']);
+  assert.deepEqual(recentTemplates(list, null), []);
+});
+
+test('T5: preview frames are every slide, numbered, each section named once where it starts', () => {
+  const { deck, frames } = previewFrames({ w: 1920, h: 1080, theme_data: { id: 't' },
+    sections: [{ id: 's1', title: 'Why' }, { id: 's2', title: 'How' }],
+    slides: [{ title: 'Cover' }, { title: 'One', section_id: 's1' }, { title: 'Two', section_id: 's1' }, { title: 'Three', section_id: 's2' }, { title: 'Odd', section_id: 'nope' }] });
+  assert.deepEqual(deck, { w: 1920, h: 1080, theme: { id: 't' } });
+  assert.deepEqual(frames.map((f) => [f.n, f.title, f.section]), [[1, 'Cover', ''], [2, 'One', 'Why'], [3, 'Two', ''], [4, 'Three', 'How'], [5, 'Odd', '']]);
+  assert.equal(frames[0].slide.id, 'p0');
+  assert.deepEqual(previewFrames(null).frames, []);
 });
 
 test('landingCopy states where the person was last, welcomes them by name and names their company', () => {

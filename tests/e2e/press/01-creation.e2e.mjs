@@ -52,7 +52,12 @@ await t.step('2', 'deck from a template (gallery with previews, categories, appl
     ok((await page.locator('.ns-tpl').count()) === 6, 'category filter narrows to 6');
     await page.waitForSelector('.ns-tpl-thumb .ps-wrap', { timeout: 8000 });
     await shot(page, '02-templates');
-    await page.getByRole('button', { name: /Use the template Mining production performance/ }).click();
+    // T5: a tile opens the preview (every slide, nothing made yet); "Use this template" makes the deck.
+    await page.getByRole('button', { name: /Preview the template Mining production performance/ }).click();
+    await page.waitForSelector('.ns-pv-slide .ps-wrap', { timeout: 8000 });
+    ok((await page.locator('.ns-pv-slide').count()) >= 9, 'the preview shows every slide');
+    await shot(page, '02-template-preview');
+    await page.getByRole('button', { name: 'Use this template' }).click();
     await page.waitForURL(/\/decks\/\d+$/);
     tplId = deckIdFromUrl();
     await page.waitForSelector('.es-viewport');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Press\TemplateLibrary;
+use App\Services\Press\TemplateUses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -41,7 +42,31 @@ class TemplateController extends Controller
             $categories[] = ['id' => $id, 'name' => $name, 'count' => count(array_filter($all, fn (array $t): bool => $t['category'] === $id))];
         }
 
-        return response()->json(['data' => $data, 'categories' => $categories]);
+        $user = $request->user();
+
+        return response()->json(['data' => $data, 'categories' => $categories,
+            'recent' => $user ? app(TemplateUses::class)->recent($user->id, $user->current_team_id) : []]);
+    }
+
+    /**
+     * Every slide of a built-in template, for the preview in the New sheet (T5): what "Use this template" makes, before
+     * anything is made. Kept apart from show(), which every tile calls for its first slide.
+     */
+    public function slides(string $key): JsonResponse
+    {
+        $meta = TemplateLibrary::find($key);
+        abort_if($meta === null, 404);
+
+        $built = TemplateLibrary::build($key);
+
+        return response()->json([
+            'key' => $meta['key'],
+            'w' => 1920,
+            'h' => 1080,
+            'theme_data' => $built['theme'],
+            'sections' => $built['sections'],
+            'slides' => $built['slides'],
+        ]);
     }
 
     public function show(string $key): JsonResponse
