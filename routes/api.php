@@ -119,6 +119,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('intel/frameworks', [DeckIntelController::class, 'frameworks'])->middleware('throttle:press-read');
     Route::get('templates', [TemplateController::class, 'index'])->middleware('throttle:press-read');
     Route::get('templates/{key}', [TemplateController::class, 'show'])->where('key', '[a-z0-9-]+')->middleware('throttle:press-read');
+    Route::get('templates/{key}/slides', [TemplateController::class, 'slides'])->where('key', '[a-z0-9-]+')->middleware('throttle:press-read');
 
     Route::prefix('ai')->middleware('throttle:ai')->group(function (): void {
         Route::get('usage', [AiController::class, 'usage']);

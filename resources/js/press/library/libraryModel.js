@@ -155,7 +155,59 @@ export function normalizeTemplates(res) {
       slides: Number(t.slides) || 0,
       theme: t.theme || null,
       aspect: t.aspect || '16:9',
+      tags: Array.isArray(t.tags) ? t.tags.map(String) : [],
+      standard: templateStandard(t.standard),
     }));
+}
+
+const PLACES = { ZA: 'South Africa', any: 'Any country' };
+
+/** What the preview says about a template from its standard (T1): where it applies, its notice, and whether it holds sample content. */
+export function templateStandard(std) {
+  const s = std && typeof std === 'object' ? std : {};
+  return {
+    version: s.version ? String(s.version) : '',
+    place: PLACES[s.jurisdiction] || '',
+    notice: s.notice ? String(s.notice) : '',
+    sample: s.sample_data !== false,
+    stages: Array.isArray(s.stages) ? s.stages.map(String) : [],
+  };
+}
+
+/** T5 search: every word of the query is found in the name, blurb, narrative, category or tags (as the server's q). */
+export function matchTemplate(t, query) {
+  const words = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [t.name, t.blurb, t.narrative, t.categoryName, ...(t.tags || [])].join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+/** T5 "Recently used": the templates the server names, in its order, that are still in the list. */
+export function recentTemplates(list, keys) {
+  if (!Array.isArray(keys)) return [];
+  const byId = new Map(list.map((t) => [t.id, t]));
+  return keys.map((k) => byId.get(String(k))).filter(Boolean);
+}
+
+/**
+ * GET /api/templates/{key}/slides answers {w, h, theme_data, sections, slides}. The preview draws every slide with the
+ * template's theme, each under the name of the section it opens, and counts the sections for its header.
+ */
+export function previewFrames(res) {
+  const slides = Array.isArray(res?.slides) ? res.slides : [];
+  const sections = new Map((Array.isArray(res?.sections) ? res.sections : []).map((s) => [s.id, s.title || s.name || '']));
+  const deck = { w: Number(res?.w) || 1920, h: Number(res?.h) || 1080, theme: res?.theme_data || undefined };
+  let last = null;
+  return {
+    deck,
+    sections: sections.size,
+    frames: slides.map((slide, i) => {
+      const sec = slide.section_id && sections.has(slide.section_id) ? slide.section_id : null;
+      const opens = sec !== null && sec !== last;
+      if (sec !== null) last = sec;
+      return { n: i + 1, slide: { id: `p${i}`, ...slide }, title: slide.title || '', section: opens ? sections.get(sec) : '' };
+    }),
+  };
 }
 
 /**

@@ -16,6 +16,7 @@ use App\Services\Press\DocumentSanitizer;
 use App\Services\Press\InvalidDocument;
 use App\Services\Press\OpApplier;
 use App\Services\Press\TemplateLibrary;
+use App\Services\Press\TemplateUses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -208,6 +209,9 @@ class DeckController extends Controller
             }
 
             ActivityRecorder::record($deck, $user, 'created', array_filter(['template' => $v['template'] ?? null]));
+            if (isset($v['template'])) {
+                app(TemplateUses::class)->record($user->id, (int) $project->team_id, $v['template']);
+            }
 
             return $deck;
         });

@@ -45,14 +45,19 @@ await t.step('1b', 'blank deck at 4:3 and portrait sizes', async () => {
 
 await t.step('2', 'deck from a template (gallery with previews, categories, applies theme and sections)', async () => {
     await openNew('Templates');
-    await page.waitForSelector('.ns-tpl');
-    const n = await page.locator('.ns-tpl').count();
+    await page.waitForSelector('.ns-tpls--all .ns-tpl');
+    const n = await page.locator('.ns-tpls--all .ns-tpl').count();
     ok(n >= 20, 'twenty templates listed, got ' + n);
     await page.getByRole('button', { name: /^Operations and industry/ }).click();
-    ok((await page.locator('.ns-tpl').count()) === 6, 'category filter narrows to 6');
+    ok((await page.locator('.ns-tpls--all .ns-tpl').count()) === 6, 'category filter narrows to 6');
     await page.waitForSelector('.ns-tpl-thumb .ps-wrap', { timeout: 8000 });
     await shot(page, '02-templates');
-    await page.getByRole('button', { name: /Use the template Mining production performance/ }).click();
+    // T5: a tile opens the preview (every slide, nothing made yet); "Use this template" makes the deck.
+    await page.getByRole('button', { name: /Preview the template Mining production performance/ }).click();
+    await page.waitForSelector('.ns-pv-slide .ps-wrap', { timeout: 8000 });
+    ok((await page.locator('.ns-pv-slide').count()) >= 9, 'the preview shows every slide');
+    await shot(page, '02-template-preview');
+    await page.getByRole('button', { name: 'Use this template' }).click();
     await page.waitForURL(/\/decks\/\d+$/);
     tplId = deckIdFromUrl();
     await page.waitForSelector('.es-viewport');
@@ -63,6 +68,35 @@ await t.step('2', 'deck from a template (gallery with previews, categories, appl
     eq(await spineRows().count(), d.slides.length, 'one spine row per slide');
     await page.waitForSelector('.es-sheet-in [data-eid]');
     await shot(page, '02-from-template');
+});
+
+await t.step('2b', 'T5: recently used, search, and a step link that suggests a template leads with it', async () => {
+    await page.goto(BASE + '/dashboard?new=1');
+    await page.getByRole('tab', { name: 'Templates' }).click();
+    await page.waitForSelector('#ns-recent');
+    ok((await page.locator('#ns-recent ~ ul .ns-tpl-n').first().innerText()) === 'Mining production performance', 'recently used lists the template just used');
+    await page.fill('#ns-tpl-q', 'pyramid');
+    eq(await page.locator('.ns-tpls--all .ns-tpl-n').allInnerTexts(), ['Executive summary'], 'search finds by the narrative');
+    ok((await page.locator('#ns-recent').count()) === 0, 'recently used is hidden while searching');
+
+    await page.goto(BASE + '/dashboard?template=board-pack');
+    await page.waitForSelector('.ns-tpl.is-picked');
+    ok((await page.locator('#ns-recent').count()) === 0, 'no recently used row above a suggested template');
+    ok(await page.evaluate(() => document.activeElement?.classList.contains('is-picked')), 'the suggested template has the focus');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#ns-pv-title');
+    eq(await page.locator('#ns-pv-title').innerText(), 'Board pack', 'Enter previews the suggested template');
+    let reached = false;
+    for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab');
+        const f = await page.evaluate(() => ({ inside: !!document.activeElement?.closest('.ns'), text: document.activeElement?.textContent?.trim() }));
+        ok(f.inside, 'Tab keeps the focus in the sheet');
+        reached ||= f.text === 'Use this template';
+    }
+    ok(reached, 'Tab reaches Use this template');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.ns-tpl.is-picked');
+    ok(await page.evaluate(() => document.activeElement?.classList.contains('is-picked')), 'Escape returns to the suggested tile');
 });
 
 await t.step('3', 'AI outline in local rules mode, labelled honestly', async () => {
