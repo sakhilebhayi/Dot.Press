@@ -47,6 +47,7 @@ import {
 import { applyLayout as planLayout } from './layouts.js';
 import { applyTheme } from './theme.js';
 import { matchShortcut } from './keys.js';
+import { followSlideNames } from './slideName.js';
 
 const ZOOM_STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 
@@ -128,7 +129,7 @@ export function createStore(opts = {}) {
   function dispatch(ops, { undoKey = null, label = '', record = true, meta = null } = {}) {
     if (!ops.length) return null;
     const selBefore = state.selection;
-    const result = engine.dispatch(ops);
+    const result = engine.dispatch(followSlideNames(state.doc, ops));
     if (!result.applied.length) return null;
     if (record && result.inverse.length) {
       history.record({ inverse: result.inverse, guards: result.guards, label, key: undoKey, meta: meta || { selection: selBefore, slideId: state.slideId } });
