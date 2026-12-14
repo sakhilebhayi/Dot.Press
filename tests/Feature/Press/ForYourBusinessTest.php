@@ -78,7 +78,7 @@ class ForYourBusinessTest extends TestCase
 
         $this->assertSame(['sales-proposal', 'product-launch', 'marketing-plan'], TemplateLibrary::forStage('start'));
         $this->assertSame(['quarterly-business-review', 'financial-review', 'budget-presentation'], TemplateLibrary::forStage('manage'));
-        $this->assertSame(['company-announcement', 'executive-summary', 'board-pack'], TemplateLibrary::forStage('grow'));
+        $this->assertSame(['company-announcement', 'milestone', 'marketing-campaign'], TemplateLibrary::forStage('grow'));
         $this->assertSame([], TemplateLibrary::forStage('unknown'));
     }
 
@@ -94,7 +94,7 @@ class ForYourBusinessTest extends TestCase
             ->assertJsonPath('for_you.templates', ['quarterly-business-review', 'financial-review', 'budget-presentation']);
 
         $this->journey = ['stage' => 'grow', 'stage_name' => 'Grow', 'level' => 6, 'level_name' => 'Growth'];
-        $this->getJson('/api/templates')->assertJsonPath('for_you.templates', ['company-announcement', 'executive-summary', 'board-pack']);
+        $this->getJson('/api/templates')->assertJsonPath('for_you.templates', ['company-announcement', 'milestone', 'marketing-campaign']);
     }
 
     public function test_there_is_no_row_when_the_stage_is_not_known(): void
@@ -113,7 +113,7 @@ class ForYourBusinessTest extends TestCase
 
         $this->allowed = true;
         $this->unreachable = true;
-        $this->getJson('/api/templates')->assertOk()->assertJsonPath('for_you', null)->assertJsonCount(21, 'data');
+        $this->getJson('/api/templates')->assertOk()->assertJsonPath('for_you', null)->assertJsonCount(24, 'data');
     }
 
     public function test_there_is_no_row_in_a_personal_team_or_with_connect_off(): void
