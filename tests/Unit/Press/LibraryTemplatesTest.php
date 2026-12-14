@@ -41,7 +41,7 @@ class LibraryTemplatesTest extends TestCase
             $this->assertGreaterThanOrEqual(3, $perCategory[$category] ?? 0, $category);
         }
         $names = implode('|', array_column($all, 'key'));
-        foreach (['executive-summary', 'board-pack', 'quarterly-business-review', 'strategy', 'sales-proposal', 'product-launch', 'marketing-plan', 'investor-pitch', 'financial-review', 'budget-presentation', 'training-deck', 'lesson', 'workshop', 'research-talk', 'mining-production-performance', 'safety-briefing', 'project-status-update', 'engineering-proposal', 'construction-progress', 'manufacturing-performance', 'company-announcement'] as $expected) {
+        foreach (['executive-summary', 'board-pack', 'quarterly-business-review', 'strategy', 'sales-proposal', 'product-launch', 'marketing-plan', 'investor-pitch', 'financial-review', 'budget-presentation', 'training-deck', 'lesson', 'workshop', 'research-talk', 'mining-production-performance', 'safety-briefing', 'project-status-update', 'engineering-proposal', 'construction-progress', 'manufacturing-performance', 'company-announcement', 'milestone', 'recruitment', 'marketing-campaign'] as $expected) {
             $this->assertStringContainsString($expected, $names);
         }
     }

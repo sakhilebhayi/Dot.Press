@@ -51,8 +51,8 @@ final class TemplateLibrary
 
         return array_map(fn (string $name): string => $namespace.$name, [
             'ExecutiveSummary', 'BoardPack', 'QuarterlyReview', 'Strategy',
-            'CompanyAnnouncement',
-            'SalesProposal', 'ProductLaunch', 'MarketingPlan',
+            'CompanyAnnouncement', 'Milestone', 'Recruitment',
+            'SalesProposal', 'ProductLaunch', 'MarketingPlan', 'MarketingCampaign',
             'InvestorPitch', 'FinancialReview', 'BudgetPresentation',
             'TrainingDeck', 'Lesson', 'Workshop', 'ResearchTalk',
             'MiningProduction', 'SafetyBriefing', 'ProjectStatus', 'EngineeringProposal', 'ConstructionProgress', 'ManufacturingPerformance',
