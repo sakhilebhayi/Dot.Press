@@ -97,7 +97,7 @@ function onListKey(e) {
         </button>
         <Popover v-model:open="open" :anchor="btn" :width="width" :label="label || 'Options'" :trap="false" :focus-first="false" @opened="searchable ? $refs.search?.focus() : list?.focus()">
             <div class="c-sel-pop" @keydown="onListKey">
-                <input v-if="searchable" ref="search" v-model="query" type="search" class="c-sel-search pr-field" placeholder="Search" aria-label="Search options" autocomplete="off" @input="activeIndex = 0" />
+                <input v-if="searchable" ref="search" v-model="query" type="search" class="c-sel-search dsr-filter" placeholder="Search" aria-label="Search options" autocomplete="off" @input="activeIndex = 0" />
                 <ul :id="`l${uid}`" ref="list" class="c-sel-list pr-scroll" role="listbox" tabindex="-1" :aria-label="label || 'Options'" :aria-activedescendant="shown.length ? optId(activeIndex) : undefined">
                     <template v-for="(r, k) in rows" :key="k">
                         <li v-if="r.heading" class="c-sel-g" role="presentation">{{ r.heading }}</li>

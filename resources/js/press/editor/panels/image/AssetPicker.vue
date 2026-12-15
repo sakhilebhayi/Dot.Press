@@ -116,7 +116,7 @@ const sizeWord = (a) => [a.width && a.height ? `${a.width} x ${a.height}` : '', 
         <div class="pm-pick">
             <div class="pm-pick-bar">
                 <label class="pr-sr" for="pm-pick-q">Search the library</label>
-                <input id="pm-pick-q" ref="search" v-model="q" class="pr-field" type="search" :placeholder="`Search ${noun}s by name`" autocomplete="off" data-autofocus />
+                <input id="pm-pick-q" ref="search" v-model="q" class="dsr-filter" type="search" :placeholder="`Search ${noun}s by name`" autocomplete="off" data-autofocus />
                 <template v-if="canUpload">
                     <button type="button" class="pr-btn" :disabled="upload.busy || editor.readOnly" @click="fileInput.click()"><Ico name="upload" size="sm" />Upload</button>
                     <input ref="fileInput" type="file" class="pr-sr" tabindex="-1" :accept="accept" @change="onFile" />

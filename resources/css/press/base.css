@@ -23,7 +23,9 @@
 
 /* focus is always the amber ring */
 .pr :focus { outline: none; }
-.pr :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); border-radius: var(--r-1); }
+/* The Dot search pill (.dsr-filter) keeps its round ends, shadow and gold ring when focused (owner, 2026-12-15); :where()
+   keeps this rule as weak as it was for everything else. */
+.pr :focus-visible:where(:not(.dsr-filter)) { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: var(--focus-ring); border-radius: var(--r-1); }
 /* Text that only assistive technology reads: live announcements, extra labels. */
 .pr-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .pr input:focus-visible, .pr textarea:focus-visible, .pr select:focus-visible { outline-offset: 0; }

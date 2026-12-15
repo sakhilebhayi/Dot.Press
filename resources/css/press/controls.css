@@ -16,7 +16,7 @@
 .c-stack { display: grid; gap: 14px; }
 
 /* shared control face */
-.c-num-in, .c-select, .c-color, .c-sel-search { height: 32px; border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--sheet); color: var(--ink); font-size: var(--t-sm); font-weight: 500; }
+.c-num-in, .c-select, .c-color { height: 32px; border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--sheet); color: var(--ink); font-size: var(--t-sm); font-weight: 500; }
 .c-num-in:hover, .c-select:hover, .c-color:hover { border-color: var(--muted); }
 .c-num-in:focus-visible, .c-select:focus-visible, .c-color:focus-visible { border-color: var(--ink); }
 .has-error .c-num-in, .has-error .c-select, .has-error .c-color { border-color: var(--bad); }
@@ -99,6 +99,7 @@
 .c-select .pr-ico, .c-color .pr-ico { color: var(--muted); flex: none; }
 .c-select.is-open, .c-color.is-open { border-color: var(--ink); }
 .c-sel-pop { display: grid; gap: 8px; padding: 8px; }
+/* The options search is the Dot search pill (dot-ui .dsr-filter; owner, 2026-12-15: every search box looks like the header's). */
 .c-sel-search { width: 100%; }
 .c-sel-list { max-height: 280px; overflow-y: auto; margin: 0; padding: 0; list-style: none; outline: none; }
 .c-sel-g { padding: 8px 8px 4px; font-size: var(--t-xs); font-weight: 600; color: var(--muted); font-family: var(--f-mono); }
@@ -212,7 +213,7 @@
 
 /* touch: 44 px targets */
 @media (pointer: coarse) {
-    .c-num-row, .c-num-in, .c-select, .c-color, .c-sel-search { height: 46px; }
+    .c-num-row, .c-num-in, .c-select, .c-color { height: 46px; }
     .c-ibtn, .c-ibtn--sm { width: 44px; height: 44px; }
     .c-seg-b { height: 44px; min-width: 44px; }
     .c-tog-b { min-height: 44px; }

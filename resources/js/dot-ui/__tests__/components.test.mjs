@@ -12,6 +12,22 @@ const DotSwitcher = await loadSfc(join(dir, 'DotSwitcher.vue'));
 
 // ------------------------------------------------------------------------------------------------ DotSearch
 
+test('search 0.7.0: page, no form of its own, no arrow (as the Blade page / form / go)', async () => {
+    const m = await mountComponent(DotSearch, { page: true, form: false, go: false, id: 's7', hiddenFields: { sort: 'new' } });
+    const root = m.host.querySelector('.dsr');
+    assert.ok(root.classList.contains('dsr--page'));
+    assert.ok(root.classList.contains('dsr--nogo'));
+    assert.equal(root.querySelector('form'), null);
+    assert.ok(root.querySelector('div.dsr-form input.dsr-input'));
+    assert.equal(root.querySelector('.dsr-go'), null);
+    assert.equal(root.querySelector('input[name="sort"]'), null, 'hidden fields belong to the host form');
+    m.unmount();
+    const header = await mountComponent(DotSearch, { id: 's8' });
+    assert.ok(header.host.querySelector('form[role="search"] .dsr-go'));
+    assert.equal(header.host.querySelector('.dsr--page'), null);
+    header.unmount();
+});
+
 test('search: renders the Blade markup (classes, label, search role, arrow button, no combobox without results)', async () => {
     const m = await mountComponent(DotSearch, { modelValue: 'abc', placeholder: 'Search presentations', label: 'Search presentations', id: 's1' });
     const root = m.host.querySelector('.dsr');

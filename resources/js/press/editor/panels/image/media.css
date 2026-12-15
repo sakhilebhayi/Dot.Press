@@ -5,7 +5,7 @@
 /* asset picker */
 .pm-pick { display: grid; gap: 12px; min-width: 0; }
 .pm-pick-bar { display: flex; gap: 8px; align-items: center; }
-.pm-pick-bar .pr-field { flex: 1; min-width: 0; }
+.pm-pick-bar .pr-field, .pm-pick-bar .dsr-filter { flex: 1; min-width: 0; }
 .pm-retry { margin-top: 8px; display: flex; }
 .pm-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
 .pm-tile { display: grid; gap: 4px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--raised); text-align: left; color: var(--ink); transition: border-color var(--d-1) var(--ease-snap), transform var(--d-1) var(--ease-snap); }
