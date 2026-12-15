@@ -438,7 +438,7 @@ onBeforeUnmount(() => { document.documentElement.style.overflow = ''; });
                     <div v-else-if="tab === 'templates'" class="ns-form" role="tabpanel">
                         <div class="ns-find">
                             <label class="pr-label" for="ns-tpl-q">Find a template</label>
-                            <input id="ns-tpl-q" v-model="tplQuery" type="search" class="pr-field" maxlength="100" placeholder="Pitch, board, lesson…" autocomplete="off" />
+                            <input id="ns-tpl-q" v-model="tplQuery" type="search" class="dsr-filter" maxlength="100" placeholder="Pitch, board, lesson…" autocomplete="off" />
                             <p class="pr-hint" role="status" aria-live="polite">{{ !searching ? '' : visibleTemplates.length === 0 ? 'No template matches.' : visibleTemplates.length === 1 ? '1 template matches.' : `${visibleTemplates.length} templates match.` }}</p>
                         </div>
                         <div class="ns-chips" role="group" aria-label="Template category">

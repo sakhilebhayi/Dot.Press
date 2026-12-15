@@ -1,5 +1,5 @@
 <script setup>
-// DotFilterSearch: the compact in-page filter (InfoDot's 36px .ix-input), NOT the pill. Same markup as
+// DotFilterSearch: an in-page filter; since 0.7.0 the header's search pill without the arrow. Same markup as
 // blade/filter-search.blade.php. Props: name, placeholder, modelValue, label (aria-label), id (default "dsr-filter-<name>").
 // Other attributes fall onto the input.
 import { computed } from 'vue';

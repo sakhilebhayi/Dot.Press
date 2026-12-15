@@ -127,7 +127,7 @@ const countWord = computed(() => `${lib.items.value.length}${lib.hasMore.value ?
 <template>
     <div class="al" @dragenter="onEnter" @dragover="onOver" @dragleave="onLeave" @drop="onDrop">
         <div class="al-head">
-            <input v-model="search" type="search" class="pr-field" placeholder="Search by file name" aria-label="Search files by name" autocomplete="off" spellcheck="false" maxlength="100" />
+            <input v-model="search" type="search" class="dsr-filter" placeholder="Search by file name" aria-label="Search files by name" autocomplete="off" spellcheck="false" maxlength="100" />
             <Segmented :model-value="lib.filters.kind" :options="kindOptions" label="Show" hide-label @update:model-value="(v) => (lib.filters.kind = v)" />
             <div class="al-bar">
                 <SelectMenu :model-value="lib.filters.sort" :options="SORTS" label="Sort" hide-label @update:model-value="(v) => (lib.filters.sort = v)" />
