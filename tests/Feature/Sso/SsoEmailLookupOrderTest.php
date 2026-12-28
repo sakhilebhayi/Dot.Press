@@ -5,8 +5,10 @@ namespace Tests\Feature\Sso;
 use App\Models\User;
 use App\Sso\PressProvisioner;
 use Dot\SsoClient\Tests\Support\FakeIdp;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -15,6 +17,7 @@ use Tests\TestCase;
  */
 class SsoEmailLookupOrderTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private function user(string $email, ?string $uuid = null): User
@@ -29,6 +32,7 @@ class SsoEmailLookupOrderTest extends TestCase
 
     public function test_the_linked_variant_wins_over_older_unlinked_ones(): void
     {
+        $this->needsAddressesThatDifferOnlyInCapitals();
         $this->user('Pat@Example.test');
         $this->user('PAT@example.test');
         $linked = $this->user('pat@example.test', 'uuid-pat');
@@ -40,10 +44,22 @@ class SsoEmailLookupOrderTest extends TestCase
 
     public function test_without_a_linked_variant_the_oldest_wins(): void
     {
+        $this->needsAddressesThatDifferOnlyInCapitals();
         $oldest = $this->user('Lee@Example.test');
         $this->user('lee@example.test');
 
         $this->assertSame($oldest->id, (new PressProvisioner)->findByEmail('LEE@example.test')?->getAuthIdentifier());
+    }
+
+    public function test_mariadb_refuses_a_second_account_that_differs_only_in_capitals(): void
+    {
+        if ($this->onSqlite()) {
+            $this->markTestSkipped('SQLite tells capitals apart in a unique index.');
+        }
+        $this->user('Lee@Example.test');
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        $this->user('lee@example.test');
     }
 
     public function test_a_single_unlinked_account_still_links_at_central_sign_in(): void

@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -21,6 +22,7 @@ use Tests\TestCase;
 class StorageQuotaTest extends TestCase
 {
     use AssetsFixtures;
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -174,7 +176,7 @@ class StorageQuotaTest extends TestCase
         $this->alreadyUsed(10);
         $queries = [];
         Event::listen(QueryExecuted::class, function (QueryExecuted $q) use (&$queries): void {
-            $queries[] = $q->sql;
+            $queries[] = self::plainSql($q->sql);
         });
 
         $this->assertSame(10, StorageQuota::usedByTeam($this->owner->currentTeam));

@@ -281,8 +281,9 @@ class PressBench extends Command
         $this->put('env', 'php', PHP_VERSION);
         $this->put('env', 'memory_limit', ini_get('memory_limit'));
         $this->put('env', 'opcache_cli', (string) ini_get('opcache.enable_cli'));
-        $this->put('env', 'sqlite', DB::selectOne('select sqlite_version() as v')->v ?? '');
-        $this->put('env', 'journal_mode', DB::selectOne('pragma journal_mode')->journal_mode ?? '');
+        $sqlite = DB::getDriverName() === 'sqlite';
+        $this->put('env', $sqlite ? 'sqlite' : 'database', DB::selectOne('select '.($sqlite ? 'sqlite_version()' : 'version()').' as v')->v ?? '');
+        $this->put('env', 'journal_mode', $sqlite ? (DB::selectOne('pragma journal_mode')->journal_mode ?? '') : '');
         $this->put('env', 'xdebug', extension_loaded('xdebug') ? 'on' : 'off');
         $this->put('env', 'date', now()->toDateTimeString());
         $base = $this->child('baseline', [], '128M');
@@ -548,10 +549,17 @@ class PressBench extends Command
             DeckChange::query()->where('deck_id', $deck->id)->max('id');
         }
         $this->put('changes', 'max_id_lookup.ms', (hrtime(true) - $t) / 1e6 / 200);
-        $plan = DB::select('explain query plan select max(id) from deck_changes where deck_id = ?', [$deck->id]);
-        $this->put('changes', 'max_id_lookup.plan', implode('; ', array_map(fn ($p) => $p->detail, $plan)));
-        $plan = DB::select('explain query plan select * from deck_changes where deck_id = ? and id > ? order by id limit 501', [$deck->id, $head]);
-        $this->put('changes', 'feed_select.plan', implode('; ', array_map(fn ($p) => $p->detail, $plan)));
+        $this->put('changes', 'max_id_lookup.plan', $this->plan('select max(id) from deck_changes where deck_id = ?', [$deck->id]));
+        $this->put('changes', 'feed_select.plan', $this->plan('select * from deck_changes where deck_id = ? and id > ? order by id limit 501', [$deck->id, $head]));
+    }
+
+    /** @param list<mixed> $bindings How the database says it will answer the query. */
+    private function plan(string $sql, array $bindings): string
+    {
+        $sqlite = DB::getDriverName() === 'sqlite';
+        $rows = DB::select(($sqlite ? 'explain query plan ' : 'explain ').$sql, $bindings);
+
+        return implode('; ', array_map(fn (object $row): string => $sqlite ? (string) $row->detail : trim($row->table.' '.$row->key.' '.$row->Extra), $rows));
     }
 
     /** Version snapshots: cost, size, compression, frequency. */

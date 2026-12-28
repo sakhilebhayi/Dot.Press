@@ -46,6 +46,8 @@ class Reviews
 
         $created = DB::transaction(function () use ($deck, $requester, $reviewerIds, $note): array {
             $created = [];
+            // One request at a time for each deck, so that two at once cannot open the same review twice.
+            $deck->status = Deck::withoutGlobalScopes()->whereKey($deck->id)->lockForUpdate()->value('status') ?? $deck->status;
             $latest = (int) DeckReview::where('deck_id', $deck->id)->max('round');
             // Asking while a round is open adds to it; asking once the deck is settled starts a new round.
             $round = ($deck->status === 'in_review' && $latest > 0) ? $latest : $latest + 1;

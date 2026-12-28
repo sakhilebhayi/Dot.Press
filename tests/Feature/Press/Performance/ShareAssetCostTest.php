@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\Feature\Press\AssetsFixtures;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
 class ShareAssetCostTest extends TestCase
 {
     use AssetsFixtures;
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private Deck $deck;
@@ -94,7 +96,7 @@ class ShareAssetCostTest extends TestCase
     {
         $queries = [];
         Event::listen(QueryExecuted::class, function (QueryExecuted $q) use (&$queries): void {
-            $queries[] = $q->sql;
+            $queries[] = self::plainSql($q->sql);
         });
         $slideQueries = function () use (&$queries): array {
             return array_values(array_filter($queries, fn ($sql) => str_contains($sql, 'from "slides"')));

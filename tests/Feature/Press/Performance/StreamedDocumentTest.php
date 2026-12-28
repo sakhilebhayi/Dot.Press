@@ -6,16 +6,19 @@ use App\Models\Deck;
 use App\Services\Press\DeckDocument;
 use App\Services\Press\DeckHash;
 use App\Services\Press\DocumentAssets;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Press\MakesDecks;
 use Tests\Support\BuildsPressDecks;
+use Tests\Support\KnowsTheDatabase;
 use Tests\Support\PressSampleDeck;
 use Tests\TestCase;
 
 class StreamedDocumentTest extends TestCase
 {
     use BuildsPressDecks;
+    use KnowsTheDatabase;
     use MakesDecks;
     use RefreshDatabase;
 
@@ -58,7 +61,14 @@ class StreamedDocumentTest extends TestCase
         [$a, $b] = $deck->slides()->orderBy('sort_order')->get()->all();
         // An empty object stays an object (decoding it into an array turned it into []), and a damaged value reads as empty.
         DB::table('slides')->where('id', $a->id)->update(['els' => '[{"id":"e","type":"shape","kind":"rect","x":1,"y":2,"w":3,"h":4,"adj":{}}]', 'bg' => '{"g":"linear","a":90,"stops":[[0,"#000"],[1,"#fff"]]}']);
-        DB::table('slides')->where('id', $b->id)->update(['els' => '[{"id":"broken"', 'bg' => 'nope', 'transition' => null]);
+        $damaged = fn () => DB::table('slides')->where('id', $b->id)->update(['els' => '[{"id":"broken"', 'bg' => 'nope', 'transition' => null]);
+        if ($this->onSqlite()) {
+            $damaged();
+        } else {
+            // MariaDB checks a JSON column itself, so damaged text cannot be stored.
+            $this->assertThrows($damaged, QueryException::class);
+            DB::table('slides')->where('id', $b->id)->update(['els' => '[]', 'bg' => null, 'transition' => null]);
+        }
 
         $body = $this->actingAs($user)->getJson("/api/decks/{$deck->id}/document")->streamedContent();
 

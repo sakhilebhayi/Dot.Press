@@ -90,8 +90,9 @@ class DeckController extends Controller
         }
 
         if (filled($v['q'] ?? null)) {
-            $needle = '%'.addcslashes(trim($v['q']), '\\%_').'%';
-            $query->whereRaw("decks.title like ? escape '\\'", [$needle]);
+            // Not a backslash: MariaDB reads '\\' as the start of an escaped quote, SQLite as one character.
+            $needle = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($v['q'])).'%';
+            $query->whereRaw("decks.title like ? escape '!'", [$needle]);
         }
 
         if ($filter === 'recent') {

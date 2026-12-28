@@ -23,7 +23,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('deck_id')->constrained()->cascadeOnDelete();
             $table->string('title')->nullable();
-            $table->text('notes')->nullable();
+            $table->mediumText('notes')->nullable();
             $table->string('layout')->default('blank');
             $table->unsignedInteger('sort_order')->default(0);
             $table->json('canvas_state')->nullable();

@@ -50,6 +50,10 @@ final class AiQuota
         $cost = max(1, $cost);
 
         return DB::transaction(function () use ($userId, $cost, $action, $attributes): ?AiQuotaReservation {
+            // One reservation at a time for each person. SQLite has one writer anyway; elsewhere two requests at the same moment would both
+            // count the same rows and both fit. The lock comes first, so that the count is read after it.
+            User::query()->whereKey($userId)->lockForUpdate()->value('id');
+
             if (self::dailyQuota() - self::usedToday($userId) < $cost) {
                 return null;
             }

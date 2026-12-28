@@ -14,6 +14,7 @@ use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -23,6 +24,7 @@ use Tests\TestCase;
  */
 class ImportDuplicateLockTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private const SLIDES = 250;
@@ -44,7 +46,7 @@ class ImportDuplicateLockTest extends TestCase
         });
         DB::listen(function ($query): void {
             if ($this->level >= 2) {
-                $this->inside[] = $query->sql;
+                $this->inside[] = self::plainSql($query->sql);
             }
         });
     }

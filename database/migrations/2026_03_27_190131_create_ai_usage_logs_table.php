@@ -25,8 +25,8 @@ return new class extends Migration
             $table->unsignedInteger('input_tokens')->nullable();
             $table->unsignedInteger('output_tokens')->nullable();
             $table->unsignedInteger('latency_ms')->nullable();
-            $table->text('prompt')->nullable();
-            $table->text('response')->nullable();
+            $table->mediumText('prompt')->nullable();
+            $table->mediumText('response')->nullable();
             $table->text('error_message')->nullable();
             $table->json('meta')->nullable();
             $table->timestamps();

@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 /**
- * Real concurrency, not a simulation: several PHP processes write to one SQLite file at the same time through
+ * Real concurrency, not a simulation: several PHP processes write to one database at the same time through
  * OpApplier, the way PHP workers on the shared host do. No batch may be lost, no document corrupted, no key applied
  * twice, and the change log must be gapless.
  */
@@ -16,29 +16,79 @@ class ConcurrentOpsTest extends TestCase
 {
     private string $db;
 
+    private bool $maria = false;
+
     private string $root;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->root = dirname(__DIR__, 4);
-        $this->db = sys_get_temp_dir().'/press-conc-'.bin2hex(random_bytes(4)).'.sqlite';
+        $this->maria = in_array(getenv('DB_CONNECTION'), ['mysql', 'mariadb'], true);
+        $name = 'press-conc-'.bin2hex(random_bytes(4));
+        if ($this->maria) {
+            $this->db = str_replace('-', '_', $name);
+            $this->pdo('')->exec("create database {$this->db}");
+
+            return;
+        }
+        $this->db = sys_get_temp_dir().'/'.$name.'.sqlite';
         touch($this->db);
     }
 
     protected function tearDown(): void
     {
+        if ($this->maria) {
+            $this->pdo('')->exec("drop database {$this->db}");
+            parent::tearDown();
+
+            return;
+        }
         foreach ([$this->db, $this->db.'-wal', $this->db.'-shm'] as $f) {
             @unlink($f);
         }
         parent::tearDown();
     }
 
+    private function pdo(?string $database = null): \PDO
+    {
+        if (! $this->maria) {
+            return new \PDO('sqlite:'.$this->db);
+        }
+
+        return new \PDO(sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', getenv('DB_HOST') ?: '127.0.0.1', getenv('DB_PORT') ?: '3306', $database ?? $this->db),
+            getenv('DB_USERNAME') ?: 'root', (string) getenv('DB_PASSWORD'));
+    }
+
+    private function assertStorageIsSound(\PDO $pdo): void
+    {
+        if (! $this->maria) {
+            $this->assertSame('ok', $pdo->query('pragma integrity_check')->fetchColumn());
+
+            return;
+        }
+        foreach ($pdo->query('check table decks, slides, deck_changes')->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+            $this->assertSame('OK', $row['Msg_text'], $row['Table']);
+        }
+    }
+
+    /** A killed writer's connection ends, and its open batch is undone, a moment after the process does. */
+    private function waitForWritersToGo(\PDO $pdo): void
+    {
+        for ($i = 0; $this->maria && $i < 100; $i++) {
+            if ((int) $pdo->query('select count(*) from information_schema.processlist where db = database() and id <> connection_id()')->fetchColumn() === 0) {
+                return;
+            }
+            usleep(100_000);
+        }
+        $this->assertFalse($this->maria, 'a killed writer still holds a connection');
+    }
+
     /** @return array<string, string> */
     private function env(): array
     {
         return [
-            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $this->db, 'DB_URL' => '',
+            'APP_ENV' => 'testing', 'DB_CONNECTION' => $this->maria ? 'mysql' : 'sqlite', 'DB_DATABASE' => $this->db, 'DB_URL' => '',
             'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync', 'MAIL_MAILER' => 'array',
             'BROADCAST_CONNECTION' => 'null', 'BCRYPT_ROUNDS' => '4', 'DB_BUSY_TIMEOUT' => '20000',
         ];
@@ -104,7 +154,7 @@ PHP]);
             $this->assertSame($batches, $r['ok']);
         }
 
-        $pdo = new \PDO('sqlite:'.$this->db);
+        $pdo = $this->pdo();
         $accepted = $workers * $batches;
 
         // Every batch got its own log entry and the log has no gaps.
@@ -136,7 +186,7 @@ PHP]);
         $this->assertSame(1 + $accepted, $count);
         $orders = $pdo->query('select sort_order from slides where deck_id = '.$deckId.' order by sort_order')->fetchAll(\PDO::FETCH_COLUMN);
         $this->assertSame(range(0, $count - 1), array_map('intval', $orders));
-        $this->assertSame('ok', $pdo->query('pragma integrity_check')->fetchColumn());
+        $this->assertStorageIsSound($pdo);
     }
 
     public function test_a_key_sent_twice_at_once_is_applied_once(): void
@@ -151,10 +201,31 @@ PHP]);
             $this->assertSame(5, $r['ok']);
             $this->assertSame(5, $r['replays']);
         }
-        $pdo = new \PDO('sqlite:'.$this->db);
+        $pdo = $this->pdo();
         $this->assertSame(20, (int) $pdo->query('select count(*) from deck_changes where deck_id = '.$deckId)->fetchColumn());
         $els = json_decode($pdo->query('select els from slides where deck_id = '.$deckId.' order by sort_order, id limit 1')->fetchColumn(), true);
         $this->assertCount(1 + 4 * 5 * 2, $els);
+    }
+
+    public function test_requests_at_the_same_moment_cannot_go_over_the_daily_ai_allowance(): void
+    {
+        [$userId] = $this->seed();
+        $start = sprintf('%.3F', microtime(true) + 4);
+        $procs = [];
+        for ($i = 0; $i < 8; $i++) {
+            $p = new Process([PHP_BINARY, $this->root.'/tests/Fixtures/press-concurrency/quota-worker.php', (string) $userId, '3', $start], $this->root, $this->env() + ['PATH' => (string) getenv('PATH'), 'HOME' => (string) getenv('HOME')], null, 60);
+            $p->start();
+            $procs[] = $p;
+        }
+        $reserved = 0;
+        foreach ($procs as $p) {
+            $p->wait();
+            $this->assertSame(0, $p->getExitCode(), $p->getErrorOutput().$p->getOutput());
+            $reserved += (int) json_decode(trim($p->getOutput()), true)['reserved'];
+        }
+
+        $this->assertSame(3, $reserved);
+        $this->assertSame(3, (int) $this->pdo()->query("select count(*) from ai_usage_logs where action = 'race'")->fetchColumn());
     }
 
     public function test_killing_writers_mid_batch_leaves_a_consistent_deck(): void
@@ -175,8 +246,9 @@ PHP]);
             $p->wait();
         }
 
-        $pdo = new \PDO('sqlite:'.$this->db);
-        $this->assertSame('ok', $pdo->query('pragma integrity_check')->fetchColumn());
+        $pdo = $this->pdo();
+        $this->waitForWritersToGo($pdo);
+        $this->assertStorageIsSound($pdo);
 
         // The deck revision, the log and the slides agree: a killed batch left no half of itself behind.
         $rev = (int) $pdo->query('select rev from decks where id = '.$deckId)->fetchColumn();

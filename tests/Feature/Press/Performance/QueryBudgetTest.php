@@ -9,6 +9,7 @@ use App\Services\Press\DeckAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Press\MakesDecks;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -18,6 +19,7 @@ use Tests\TestCase;
  */
 class QueryBudgetTest extends TestCase
 {
+    use KnowsTheDatabase;
     use MakesDecks;
     use RefreshDatabase;
 
@@ -133,7 +135,7 @@ class QueryBudgetTest extends TestCase
 
         [$n, $sql] = $this->queries(fn () => $this->actingAs($user)->get("/decks/{$deck->id}")->assertOk());
 
-        $grants = collect($sql)->filter(fn ($q) => str_contains($q, 'from "deck_shares" where "deck_id"'))->count();
+        $grants = collect($sql)->filter(fn ($q) => str_contains(self::plainSql($q), 'from "deck_shares" where "deck_id"'))->count();
         $this->assertLessThanOrEqual(2, $grants, implode("\n", $sql));
         $this->assertLessThanOrEqual(28, $n);
     }

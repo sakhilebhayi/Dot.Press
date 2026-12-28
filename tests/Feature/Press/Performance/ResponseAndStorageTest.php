@@ -7,15 +7,18 @@ use App\Models\DeckChange;
 use App\Models\DeckExport;
 use App\Services\Press\DocumentSanitizer;
 use App\Services\Press\Housekeeping\ChangeLogPruner;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Press\MakesDecks;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 class ResponseAndStorageTest extends TestCase
 {
+    use KnowsTheDatabase;
     use MakesDecks;
     use RefreshDatabase;
 
@@ -51,6 +54,9 @@ class ResponseAndStorageTest extends TestCase
             'projects' => 'projects_team_id_index', 'deck_shares' => 'deck_shares_user_id_deck_id_index', 'team_user' => 'team_user_user_id_index',
         ] as $table => $index) {
             $this->assertTrue(Schema::hasIndex($table, $index), "{$table}.{$index}");
+        }
+        if (! $this->onSqlite()) {
+            return; // the wording of the plan below is SQLite's
         }
         // And the planner uses them for the two lookups that ran on every request.
         $deck = $this->deckFor($this->owner());
@@ -88,6 +94,10 @@ class ResponseAndStorageTest extends TestCase
         $this->assertNotNull($first);
         $this->assertStringContainsString('created_at', $first[0]);
 
+        $this->assertTrue(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
+        if (! $this->onSqlite()) {
+            return; // the wording of the plan below is SQLite's
+        }
         $plan = collect(DB::select('explain query plan '.$first[0], $first[1]))->pluck('detail')->implode("\n");
 
         $this->assertStringContainsString('COVERING INDEX ea8_deck_changes_created_at_deck_id_index', $plan);
@@ -114,15 +124,15 @@ class ResponseAndStorageTest extends TestCase
         $this->artisan('migrate')->assertSuccessful();
         $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_project_id_size_index'), 'no duplicate on the same columns');
         $this->assertFalse(Schema::hasIndex('deck_changes', 'ea8_deck_changes_created_at_deck_id_index'));
-        $this->assertTrue(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'));
+        $this->assertTrue(Schema::hasIndex('assets', ['uploaded_by'])); // MariaDB already has its own
 
         $this->artisan('migrate:rollback', ['--step' => 5])->assertSuccessful();
         $this->assertTrue(Schema::hasIndex('assets', 'assets_project_id_size_index'), 'the hand-made index survives');
         $this->assertTrue(Schema::hasIndex('deck_changes', 'deck_changes_created_at_deck_id_index'));
         $this->assertFalse(Schema::hasIndex('assets', 'ea5_assets_uploaded_by_index'), 'what EA-5 made is dropped');
 
-        DB::statement('drop index assets_project_id_size_index');
-        DB::statement('drop index deck_changes_created_at_deck_id_index');
+        Schema::table('assets', fn (Blueprint $table) => $table->dropIndex('assets_project_id_size_index'));
+        Schema::table('deck_changes', fn (Blueprint $table) => $table->dropIndex('deck_changes_created_at_deck_id_index'));
         $this->artisan('migrate')->assertSuccessful();
     }
 

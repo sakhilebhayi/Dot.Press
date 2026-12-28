@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Press\MakesDecks;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -33,6 +34,7 @@ use Tests\TestCase;
  */
 class ConnectBusinessContextTest extends TestCase
 {
+    use KnowsTheDatabase;
     use MakesDecks;
     use RefreshDatabase;
 
@@ -79,7 +81,7 @@ class ConnectBusinessContextTest extends TestCase
 
         DB::listen(function ($query): void {
             if ($this->counting && preg_match('/^\s*(insert|update|delete)\b/i', $query->sql) === 1) {
-                $this->writes[] = $query->sql;
+                $this->writes[] = self::plainSql($query->sql);
             }
         });
 

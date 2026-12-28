@@ -7,9 +7,12 @@ use App\Models\DeckShare;
 use App\Models\User;
 use App\Services\Press\DeckAccess;
 use Illuminate\Support\Facades\Hash;
+use Tests\Support\KnowsTheDatabase;
 
 class AccessSharingApiTest extends AccessTestCase
 {
+    use KnowsTheDatabase;
+
     private function url(string $suffix = ''): string
     {
         return "/api/decks/{$this->deck->id}/sharing{$suffix}";
@@ -135,6 +138,7 @@ class AccessSharingApiTest extends AccessTestCase
 
     public function test_share_by_email_prefers_the_infodot_linked_case_variant_and_never_chance(): void
     {
+        $this->needsAddressesThatDifferOnlyInCapitals();
         // An older local account holds a case variant of the address; the account InfoDot vouches for is the person.
         $shadow = User::factory()->create(['email' => 'Alice@Victim.test']);
         $alice = User::factory()->create(['email' => 'alice@victim.test']);
@@ -148,6 +152,7 @@ class AccessSharingApiTest extends AccessTestCase
 
     public function test_share_by_email_without_a_linked_variant_takes_the_oldest_verified_account(): void
     {
+        $this->needsAddressesThatDifferOnlyInCapitals();
         $first = User::factory()->create(['email' => 'bob@example.test']);
         User::factory()->create(['email' => 'Bob@Example.test']);
 

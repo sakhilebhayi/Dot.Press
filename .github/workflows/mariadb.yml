@@ -3,8 +3,8 @@ name: MariaDB rehearsal
 # Runs the whole test suite on MariaDB, and rehearses moving the data from SQLite to MariaDB. Nothing here touches the live site: the database is
 # made for the run, filled with demonstration data and thrown away. Production still runs on SQLite.
 #
-# The database starts with the same version and the same awkward defaults as the live server (latin1 text, not strict, London time), so that a
-# setting the application forgets to make shows up here first.
+# The database starts with the live server's version and defaults (latin1 text, not strict), so that a setting the application forgets to make
+# shows up here first. The live server runs on UTC; this one runs on London time on purpose, so that times cannot depend on that.
 on:
   pull_request:
     branches: [main]

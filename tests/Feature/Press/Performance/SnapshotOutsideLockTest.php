@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\Feature\Press\MakesDecks;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class SnapshotOutsideLockTest extends TestCase
 {
+    use KnowsTheDatabase;
     use MakesDecks;
     use RefreshDatabase;
 
@@ -46,7 +48,7 @@ class SnapshotOutsideLockTest extends TestCase
         $this->inLock = [];
         Event::listen(QueryExecuted::class, function (QueryExecuted $q): void {
             if ($q->connection->transactionLevel() > $this->base) {
-                $this->inLock[] = $q->sql;
+                $this->inLock[] = self::plainSql($q->sql);
             }
         });
     }
