@@ -101,3 +101,24 @@ jobs:
           echo "SQLite:  $A"; echo "MariaDB: $B"; [ "$A" = "$B" ]
           docker exec mariadb mariadb -h127.0.0.1 -uroot -N -e "select table_name, engine, table_collation from information_schema.tables where table_schema = 'press' and (engine <> 'InnoDB' or table_collation <> 'utf8mb4_unicode_ci')" | tee odd.txt
           [ ! -s odd.txt ]
+      - name: Back up, lose everything, restore, and compare every table
+        env:
+          DB_CONNECTION: mysql
+          DB_DATABASE: press
+        run: |
+          sql() { docker exec -i mariadb mariadb -h127.0.0.1 -uroot --default-character-set=utf8mb4 "$@"; }
+          sums() { for t in $(sql -N -e "select table_name from information_schema.tables where table_schema = 'press' order by 1"); do sql -N press -e "checksum table \`$t\`"; done; }
+          keys() { sql -N -e "select count(*) from information_schema.referential_constraints where constraint_schema = 'press'"; }
+          sums > before.txt; keys > keys-before.txt
+          [ "$(wc -l < before.txt)" -ge 36 ]
+          php artisan press:backup-database
+          COPY="$(ls storage/backups/press-*.sql.gz)"
+          [ "$(stat -c %a "$COPY")" = 600 ]
+          sql -e "drop database press; create database press"
+          if php artisan migrate:status >/dev/null 2>&1; then echo "::error::the database was not lost"; exit 1; fi
+          gunzip -c "$COPY" | sql press
+          sums > after.txt; keys > keys-after.txt
+          diff before.txt after.txt && diff keys-before.txt keys-after.txt
+          echo "RESTORED: $(wc -l < after.txt) tables the same, $(cat keys-after.txt) references"
+          php artisan migrate:status --pending
+          php artisan tinker --execute 'echo "The application reads ", App\Models\Deck::count(), " presentations", PHP_EOL;'
