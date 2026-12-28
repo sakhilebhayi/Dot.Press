@@ -139,10 +139,7 @@ class DeckController extends Controller
         } else {
             $this->authorize('create', Project::class);
             abort_if($user->currentTeam === null, 422, 'Pick a team first.');
-            $project = Project::firstOrCreate(
-                ['team_id' => $user->currentTeam->id, 'name' => 'Dot.Press Workspace'],
-                ['user_id' => $user->id, 'slug' => 'dot-press-workspace', 'settings' => ['theme' => 'default']],
-            );
+            $project = Project::workspaceOf($user->currentTeam->id, $user);
         }
 
         [$w, $h] = ($v['size'] ?? '16:9') === 'custom' ? [(int) $v['w'], (int) $v['h']] : self::SIZES[$v['size'] ?? '16:9'];

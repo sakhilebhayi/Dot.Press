@@ -34,7 +34,10 @@ if (isset($argv[1])) {
     $person = User::findOrFail((int) $argv[1]);
     $n = (int) $argv[2];
     Auth::setUser($person);
-    Storage::fake((string) config('filesystems.default'));
+    // Pictures go to a folder of this process alone.
+    foreach (array_keys((array) config('filesystems.disks')) as $disk) {
+        Storage::set($disk, Storage::build(['driver' => 'local', 'root' => sys_get_temp_dir().'/workspace-race-'.getmypid()]));
+    }
 
     $files = [];
     if ($n >= 4) {
