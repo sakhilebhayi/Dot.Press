@@ -5,6 +5,7 @@ namespace App\Services\Press\Housekeeping;
 use App\Console\Commands\PruneDeckChanges;
 use App\Models\DeckChange;
 use App\Models\DeckPresence;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Operations-log retention, shared by `press:prune-changes` (the scheduler) and InlineHousekeeping. Rows older than
@@ -35,12 +36,18 @@ final class ChangeLogPruner
                 continue;
             }
 
-            DeckChange::query()->whereKey($newestOld)->update([
-                'key' => PruneDeckChanges::TOMBSTONE_KEY,
-                'client' => 'server',
-                'ops' => json_encode([['op' => 'deck.reload']]),
-                'result' => null,
-            ]);
+            // The last clean-up's tombstone goes in the same step: a deck may have only one (unique deck_id and key).
+            $deleted += DB::transaction(function () use ($deckId, $newestOld): int {
+                $replaced = DeckChange::query()->where('deck_id', $deckId)->where('key', PruneDeckChanges::TOMBSTONE_KEY)->where('id', '<', $newestOld)->delete();
+                DeckChange::query()->whereKey($newestOld)->update([
+                    'key' => PruneDeckChanges::TOMBSTONE_KEY,
+                    'client' => 'server',
+                    'ops' => json_encode([['op' => 'deck.reload']]),
+                    'result' => null,
+                ]);
+
+                return $replaced;
+            });
 
             do {
                 $ids = DeckChange::query()->where('deck_id', $deckId)->where('id', '<', $newestOld)->orderBy('id')->limit(self::SLICE)->pluck('id');

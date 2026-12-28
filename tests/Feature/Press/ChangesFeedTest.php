@@ -112,6 +112,32 @@ class ChangesFeedTest extends TestCase
         $this->assertSame(2, DeckChange::where('deck_id', $deck->id)->count());
     }
 
+    public function test_a_deck_can_be_pruned_again_after_more_changes_have_become_old(): void
+    {
+        $user = $this->owner();
+        $deck = $this->deckFor($user);
+        $slide = $deck->slides()->first();
+        $add = fn (string $el, string $key) => $this->ops($user, $deck, [['op' => 'el.add', 'slide' => $slide->id, 'el' => $this->shape($el)]], $key)->json('seq');
+
+        Carbon::setTestNow(now()->subDays(40));
+        $first = $add('a', 'k1');
+        Carbon::setTestNow(now()->addDays(20));
+        $this->artisan('press:prune-changes')->assertSuccessful();
+        $this->assertSame('tombstone', DeckChange::find($first)->key);
+        $second = $add('b', 'k2');
+        $third = $add('c', 'k3');
+        Carbon::setTestNow();
+        $recent = $add('d', 'k4');
+
+        // A deck may have one tombstone (unique deck_id and key), so the new one has to take the place of the old one.
+        $this->artisan('press:prune-changes')->assertSuccessful();
+
+        $this->assertSame([$third, $recent], DeckChange::where('deck_id', $deck->id)->orderBy('id')->pluck('id')->all());
+        $this->assertSame('tombstone', DeckChange::find($third)->key);
+        $this->actingAs($user)->getJson("/api/decks/{$deck->id}/changes?after={$second}")->assertJsonPath('stale', true);
+        $this->assertSame([$recent], array_column($this->actingAs($user)->getJson("/api/decks/{$deck->id}/changes?after={$third}")->json('changes'), 'seq'));
+    }
+
     public function test_pruning_also_clears_stale_presence_and_is_scheduled_daily(): void
     {
         $user = $this->owner();
