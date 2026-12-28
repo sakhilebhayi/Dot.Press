@@ -30,6 +30,11 @@ const props = defineProps({
     loading: { type: Boolean, default: false },
     loadingText: { type: String, default: null },
     escapeClears: { type: Boolean, default: false },
+    // 0.7.0, as the Blade's `page`, `form`, `go`: the pill placed in a page; no <form> of its own (the arrow submits the
+    // surrounding form); no arrow, for a live filter
+    page: { type: Boolean, default: false },
+    form: { type: Boolean, default: true },
+    go: { type: Boolean, default: true },
 });
 const emit = defineEmits(['update:modelValue', 'submit', 'focus', 'close']);
 
@@ -95,11 +100,13 @@ defineExpose({ focus: () => input.value?.focus(), blur: () => input.value?.blur(
 </script>
 
 <template>
-    <div ref="root" class="dsr" :class="{ 'is-open': open, 'dsr--nohint': !hint }" data-dsr :data-dsr-shortcut="hint && hintKey ? '' : null" :data-dsr-nav="resultsNav ? '' : null" :data-dsr-enter-first="resultsNav && enterFirst ? '' : null" :data-dsr-loading="loading ? '' : null" :data-dsr-escape-clear="escapeClears ? '' : null" :data-closed="closed ? '' : null" @keydown="onKeydown" @focusout="onFocusout">
+    <div ref="root" class="dsr" :class="{ 'is-open': open, 'dsr--nohint': !hint, 'dsr--page': page, 'dsr--nogo': !go }" data-dsr :data-dsr-shortcut="hint && hintKey ? '' : null" :data-dsr-nav="resultsNav ? '' : null" :data-dsr-enter-first="resultsNav && enterFirst ? '' : null" :data-dsr-loading="loading ? '' : null" :data-dsr-escape-clear="escapeClears ? '' : null" :data-closed="closed ? '' : null" @keydown="onKeydown" @focusout="onFocusout">
         <label :for="inputId" class="dsr-sr">{{ label }}</label>
-        <form role="search" :method="method" :action="action || null" v-bind="formAttributes" @submit="onSubmit">
-            <input v-for="(h, i) in hidden" :key="`${h[0]}-${i}`" type="hidden" :name="h[0]" :value="h[1]" />
-            <slot name="extra-hidden" />
+        <component :is="form ? 'form' : 'div'" v-bind="form ? { role: 'search', method, action: action || null, ...formAttributes } : { class: 'dsr-form' }" @submit="form ? onSubmit($event) : null">
+            <template v-if="form">
+                <input v-for="(h, i) in hidden" :key="`${h[0]}-${i}`" type="hidden" :name="h[0]" :value="h[1]" />
+                <slot name="extra-hidden" />
+            </template>
             <input
                 v-bind="$attrs"
                 :id="inputId"
@@ -119,8 +126,8 @@ defineExpose({ focus: () => input.value?.focus(), blur: () => input.value?.blur(
                 @focus="onFocus"
             />
             <kbd v-if="hint" class="dsr-kbd" aria-hidden="true">{{ hint }}</kbd>
-            <button type="submit" class="dsr-go" :aria-label="label"><span class="dsr-arrow" aria-hidden="true"></span></button>
-        </form>
+            <button v-if="go" type="submit" class="dsr-go" :aria-label="label"><span class="dsr-arrow" aria-hidden="true"></span></button>
+        </component>
         <div v-if="hasResults" :id="listId" class="dsr-panel" role="listbox" aria-label="Suggestions" tabindex="-1"><slot name="results" /><p v-if="loadingText" class="dsr-foot dsr-loading" aria-live="polite">{{ loadingText }}</p></div>
     </div>
 </template>

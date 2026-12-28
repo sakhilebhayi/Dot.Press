@@ -65,7 +65,7 @@ const hint = computed(() => (q.value && !shown.value.length ? '' : `${shown.valu
                 <span class="pr-small">{{ current ? current.label : name === MIXED ? 'Several icons' : 'No icon' }}</span>
             </div>
             <Field v-slot="{ id }" label="Search icons" hide-label>
-                <input :id="id" v-model="q" class="pr-field" type="search" placeholder="Search: arrow, user, chart" autocomplete="off" />
+                <input :id="id" v-model="q" class="dsr-filter" type="search" placeholder="Search: arrow, user, chart" autocomplete="off" />
             </Field>
             <div v-if="shown.length" class="pm-icons-wrap">
                 <div ref="grid" class="pm-icons" role="group" aria-label="Icons" @keydown="onKey">

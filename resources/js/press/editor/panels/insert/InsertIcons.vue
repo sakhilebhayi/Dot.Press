@@ -31,7 +31,7 @@ const onSearchKey = (e) => {
     <section class="ip-sec" aria-labelledby="ip-icons-h">
         <h3 id="ip-icons-h" class="ip-h">Icons <span class="pr-state">{{ shown.length }} of {{ ICONS.length }}</span></h3>
         <div class="ip-search" style="margin-top: 10px">
-            <input v-model="query" type="search" class="pr-field" placeholder="Search icons, such as mine or growth" aria-label="Search icons" autocomplete="off" spellcheck="false" @keydown="onSearchKey" />
+            <input v-model="query" type="search" class="dsr-filter" placeholder="Search icons, such as mine or growth" aria-label="Search icons" autocomplete="off" spellcheck="false" @keydown="onSearchKey" />
             <SelectMenu v-model="category" :options="options" label="Category" hide-label />
         </div>
         <div v-if="shown.length" ref="grid" class="ip-grid ip-grid--icons" role="group" aria-label="Icons" style="margin-top: 10px" @keydown="nav.onKeydown" @focusin="nav.onFocusin">

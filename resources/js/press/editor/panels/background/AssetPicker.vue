@@ -82,7 +82,7 @@ async function upload(ev) {
         <template #default="{ close }">
             <div class="dz-ap">
                 <div class="dz-ap-bar">
-                    <input v-model="q" type="search" class="pr-field" placeholder="Search by name" aria-label="Search pictures" data-autofocus />
+                    <input v-model="q" type="search" class="dsr-filter" placeholder="Search by name" aria-label="Search pictures" data-autofocus />
                     <template v-if="canUpload && !editor.readOnly">
                         <button type="button" class="pr-btn" :disabled="uploading" @click="fileInput.click()"><Ico name="upload" size="sm" />{{ uploading ? 'Uploading' : 'Upload' }}</button>
                         <input ref="fileInput" type="file" accept="image/*" class="pr-sr" tabindex="-1" aria-label="Upload a picture" @change="upload" />
