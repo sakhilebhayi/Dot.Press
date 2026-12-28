@@ -52,7 +52,8 @@ trait BuildsPressDecks
             'sort_order' => 0, 'w' => $doc['deck']['w'], 'h' => $doc['deck']['h'], 'sections' => $doc['deck']['sections'] ?? [],
         ]);
         foreach ($doc['slides'] as $i => $s) {
-            $els = json_decode(str_replace(['"asset":1', '"asset":2'], ['"asset":'.($assets[1] ?? 0), '"asset":'.($assets[2] ?? 0)], (string) json_encode($s['els'])), true);
+            // Only the sample's own numbers 1 and 2, and only when its pictures were stored: a test may name any other asset.
+            $els = ! $withAssets ? $s['els'] : json_decode((string) preg_replace_callback('/"asset":([12])(?!\d)/', fn (array $m): string => '"asset":'.$assets[(int) $m[1]], (string) json_encode($s['els'])), true);
             $deck->slides()->create([
                 'title' => $s['title'], 'notes' => $s['notes'], 'layout' => $s['layout'], 'sort_order' => $i, 'els' => $els, 'bg' => $s['bg'],
                 'transition' => $s['transition'], 'section_id' => $s['section_id'], 'hidden' => $s['hidden'],

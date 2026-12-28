@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
  */
 class LimiterStoreTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     private string $dir;
@@ -68,7 +70,7 @@ class LimiterStoreTest extends TestCase
         $writes = [];
         Event::listen(QueryExecuted::class, function (QueryExecuted $q) use (&$writes): void {
             if (preg_match('/^\s*(insert|update|delete|replace)\b/i', $q->sql) === 1) {
-                $writes[] = $q->sql;
+                $writes[] = self::plainSql($q->sql);
             }
         });
         $fn();

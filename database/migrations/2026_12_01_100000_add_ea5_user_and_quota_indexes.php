@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Database\IndexDropper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -75,9 +76,7 @@ return new class extends Migration
             }
             foreach ($indexes as $index) {
                 if (str_starts_with($index['name'], 'ea5_') && Schema::hasIndex($table, $index['name'])) {
-                    Schema::table($table, function (Blueprint $blueprint) use ($index): void {
-                        $blueprint->dropIndex($index['name']);
-                    });
+                    IndexDropper::dropKeepingForeignKeys($table, $index['name']);
                 }
             }
         }

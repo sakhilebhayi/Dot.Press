@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Press\DeckAccess;
 use Illuminate\Support\Facades\Log;
 use Tests\Feature\Press\AccessTestCase;
+use Tests\Support\KnowsTheDatabase;
 
 /**
  * EA-1 S-02: InfoDot's signed membership webhook. Mirrors InfoDot's sender: POST /api/ecosystem/membership, HMAC-SHA256
@@ -13,6 +14,8 @@ use Tests\Feature\Press\AccessTestCase;
  */
 class InfoDotMembershipWebhookTest extends AccessTestCase
 {
+    use KnowsTheDatabase;
+
     private const SECRET = 'infodot-service-secret-for-tests';
 
     private const COMPANY = '5f0b8a52-3c1d-4e7a-9b2f-8d6c4e1a7b90';
@@ -135,6 +138,7 @@ class InfoDotMembershipWebhookTest extends AccessTestCase
 
     public function test_an_ambiguous_address_prefers_the_infodot_linked_account_for_a_role_change(): void
     {
+        $this->needsAddressesThatDifferOnlyInCapitals();
         $shadow = User::factory()->create(['email' => 'Sam@Example.test']);
         $sam = User::factory()->create(['email' => 'sam@example.test']);
         $sam->forceFill(['infodot_user_uuid' => 'infodot-sam'])->save();

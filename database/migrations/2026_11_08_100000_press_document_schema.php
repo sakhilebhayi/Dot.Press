@@ -101,7 +101,7 @@ return new class extends Migration
             $table->foreignId('deck_id')->constrained()->cascadeOnDelete();
             $table->foreignId('requested_by')->constrained('users')->cascadeOnDelete();
             $table->foreignId('reviewer_id')->constrained('users')->cascadeOnDelete();
-            $table->string('status', 12)->default('pending');
+            $table->string('status', 24)->default('pending'); // 'changes_requested' is 17; SQLite never enforced the length
             $table->text('note')->nullable();
             $table->text('decision_note')->nullable();
             $table->string('version_hash', 64)->nullable();

@@ -27,7 +27,7 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 # EA-8 R2-03: two restore points, each for one thing. This tar is for files only. It leaves out:
 #   - the live SQLite file and its -wal/-shm: read while the site is still up, they could be torn. The
 #     database restore point is the integrity-checked press:backup-database copy taken in maintenance mode
-#     (storage/backups/press-*.sqlite);
+#     (storage/backups/press-*.sqlite, or press-*.sql.gz on MariaDB);
 #   - storage/backups: those copies already sit on the host, newest 14 kept;
 #   - storage/app (uploads): untracked files that `git reset --hard` never touches.
 BACKUP="$HOME/dot-press-$MODE-$STAMP.tgz"
@@ -38,7 +38,7 @@ ls -1t "$HOME"/dot-press-*.tgz | tail -n +4 | xargs -r rm -f
 echo "== Code rollback copy: $BACKUP ($(du -h "$BACKUP" | cut -f1))  [files only; restore: tar xzf it over $DEPLOY_PATH]"
 
 # The newest integrity-checked database copy: the database restore point.
-db_restore_point() { ls -1t storage/backups/press-*.sqlite 2>/dev/null | head -1 || true; }
+db_restore_point() { ls -1t storage/backups/press-*.sqlite storage/backups/press-*.sql.gz 2>/dev/null | head -1 || true; }
 restore_points() {
   local DBCOPY
   DBCOPY="$(db_restore_point)"
@@ -200,7 +200,10 @@ if grep -qE '^APP_URL=http://' .env; then echo "::warning::APP_URL is http://, n
 # is the only worker. Warned about, never changed.
 envval() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | tr -d "\"'" | tr 'A-Z' 'a-z' || true; }
 DBC="$(envval DB_CONNECTION)"
-if [ -n "$DBC" ] && [ "$DBC" != "sqlite" ]; then echo "::warning::DB_CONNECTION=$DBC in the production .env; this host runs SQLite (DB_CONNECTION=sqlite)."; fi
+case "$DBC" in
+  ""|sqlite|mysql|mariadb) ;;
+  *) echo "::warning::DB_CONNECTION=$DBC in the production .env; this host runs SQLite and MariaDB.";;
+esac
 case "$(envval BROADCAST_CONNECTION)" in
   reverb|pusher|ably) echo "::warning::BROADCAST_CONNECTION=$(envval BROADCAST_CONNECTION) in the production .env; the host has no websocket server. Use null.";;
 esac

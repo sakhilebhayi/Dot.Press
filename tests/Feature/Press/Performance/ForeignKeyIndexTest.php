@@ -5,6 +5,7 @@ namespace Tests\Feature\Press\Performance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\KnowsTheDatabase;
 use Tests\TestCase;
 
 /**
@@ -13,6 +14,7 @@ use Tests\TestCase;
  */
 class ForeignKeyIndexTest extends TestCase
 {
+    use KnowsTheDatabase;
     use RefreshDatabase;
 
     public function test_person_foreign_keys_are_indexed(): void
@@ -44,6 +46,10 @@ class ForeignKeyIndexTest extends TestCase
 
     public function test_the_storage_quota_sum_reads_only_indexes(): void
     {
+        $this->assertTrue(Schema::hasIndex('assets', 'ea5_assets_project_id_size_index'));
+        if (! $this->onSqlite()) {
+            return; // the wording of the plan below is SQLite's
+        }
         $plan = collect(DB::select('explain query plan select sum(size) from assets where project_id in (select id from projects where team_id = 1)'))
             ->pluck('detail')->implode("\n");
 
