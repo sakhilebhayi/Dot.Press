@@ -1,6 +1,16 @@
-_Last updated: 2026-11-07_
+_Last updated: 2026-12-29_
 
-These terms cover your use of Dot.Press, run by **BluPin Incorporated** ("we", "us"). By signing in and using Dot.Press you agree to them.
+These terms cover your use of Dot.Press, run by **BluePin Media, trading as BluPin Inc** ("we", "us"). By signing in and using Dot.Press you agree to them.
+
+## Please read this first: general guidance, not advice
+
+**Dot.Press is a tool to help with your work. Any guidance, templates, examples, calculations and suggestions in it are general information. They are not financial, investment, tax, legal, accounting or other professional advice, and they are not business advice written for your situation.**
+
+- **The guidance has not been tested in real businesses.** Unless a page says otherwise, we have not tried this content out in real businesses, and we do not promise that it suits you or that it will bring a particular result.
+- **Ask a professional.** Rules and facts change, and we can make mistakes. Check the official source, and speak to a registered professional who knows your situation before a decision that matters.
+- **You decide.** You are responsible for your decisions and for what happens in your business.
+
+As far as the law allows, we are not liable for loss or damage that comes from relying on this content. Nothing in these terms takes away a right that the law says cannot be taken away, including your rights under the Consumer Protection Act, and nothing here excludes liability for our own gross negligence.
 
 ## 1. What Dot.Press is
 
@@ -49,7 +59,7 @@ Dot.Press is provided as it is, without promises that it is error free, uninterr
 
 ## 11. Limit of liability
 
-As far as the law allows, BluPin Incorporated is not liable for indirect or consequential loss arising from your use of Dot.Press, including loss from content you create, upload, share or export.
+As far as the law allows, BluePin Media is not liable for indirect or consequential loss arising from your use of Dot.Press, including loss from content you create, upload, share or export.
 
 ## 12. Changes
 
