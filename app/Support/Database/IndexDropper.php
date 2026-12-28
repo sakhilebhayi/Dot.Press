@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Schema;
  * For migrations that undo an index. MariaDB and MySQL need an index behind every foreign key and quietly give up their own when a migration
  * makes a better one, so that better one cannot be dropped again until the foreign key has another. SQLite needs none.
  */
-trait DropsIndexes
+final class IndexDropper
 {
-    private function dropIndexKeepingForeignKeys(string $table, string $name): void
+    public static function dropKeepingForeignKeys(string $table, string $name): void
     {
         if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             $indexes = collect(Schema::getIndexes($table));

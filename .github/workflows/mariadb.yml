@@ -81,6 +81,7 @@ jobs:
           php artisan migrate:fresh --seed --seeder=PressDemoSeeder --force
           # Letters outside latin1, a time that British summer time skips, and an hour it repeats.
           php -r '$d = new PDO("sqlite:".getenv("SOURCE")); $d->exec("update users set name = \x27Zoë Đặng 名前 😀\x27, created_at = \x272026-03-29 01:30:00\x27, updated_at = \x272026-10-25 01:30:00\x27 where id = (select min(id) from users)");'
+          php tests/Fixtures/fill-empty-tables.php "$SOURCE"
           sha256sum "$SOURCE" | tee before.sum
       - name: The same tables in MariaDB
         run: DB_CONNECTION=mysql DB_DATABASE=press php artisan migrate --force
