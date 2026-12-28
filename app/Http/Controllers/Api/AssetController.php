@@ -262,17 +262,11 @@ class AssetController extends Controller
             return null;
         }
 
-        $project = Project::query()->where('team_id', $teamId)->where('name', 'Dot.Press Workspace')->first()
+        $project = Project::findWorkspace($teamId)
             ?? Project::query()->where('team_id', $teamId)->orderBy('id')->first();
 
         if ($project === null && $create && $user->can('create', Project::class)) {
-            $project = Project::create([
-                'team_id' => $teamId,
-                'user_id' => $user->id,
-                'name' => 'Dot.Press Workspace',
-                'slug' => 'dot-press-workspace',
-                'settings' => ['theme' => 'default'],
-            ]);
+            $project = Project::workspaceOf($teamId, $user);
         }
 
         return $project;

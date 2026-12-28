@@ -84,6 +84,7 @@ class ImportDuplicateLockTest extends TestCase
         }
         $result = new ImportResult(['title' => 'Imported presentation', 'w' => 1920, 'h' => 1080], $slides);
 
+        Project::workspaceOf($user->currentTeam->id, $user); // made once in a team's life, in its own short transaction
         $this->inside = [];
         $deck = ImportedDeckBuilder::build($user, $result, 'Board.pptx')['deck'];
 

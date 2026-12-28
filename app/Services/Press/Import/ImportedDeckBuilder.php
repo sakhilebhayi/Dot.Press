@@ -36,10 +36,7 @@ final class ImportedDeckBuilder
         if ($team === null) {
             throw new RuntimeException('Choose a team before importing a presentation.');
         }
-        $project = Project::firstOrCreate(
-            ['team_id' => $team->id, 'name' => 'Dot.Press Workspace'],
-            ['user_id' => $user->id, 'slug' => 'dot-press-workspace', 'settings' => ['theme' => 'default']],
-        );
+        $project = Project::workspaceOf($team->id, $user);
         Gate::forUser($user)->authorize('create', [Deck::class, $project]);
 
         self::storeMedia($user, $project, $result);
