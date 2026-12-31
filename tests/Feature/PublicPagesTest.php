@@ -21,7 +21,7 @@ class PublicPagesTest extends TestCase
         $this->assertStringContainsString('<title inertia>Dot.Press: presentations built as a line of claims</title>', $html);
         $this->assertStringContainsString('<meta name="description" content="', $html);
         $this->assertStringContainsString('<link rel="canonical" href="'.url('/').'">', $html);
-        $this->assertStringContainsString('<meta property="og:image" content="'.url('/og.png').'">', $html);
+        $this->assertStringContainsString('<meta property="og:image" content="'.url('/images/share-press.png').'">', $html);
         $this->assertStringContainsString('<meta name="twitter:card" content="summary_large_image">', $html);
         $this->assertStringContainsString('<meta name="theme-color"', $html);
         $this->assertStringContainsString('<link rel="manifest" href="/site.webmanifest">', $html);

@@ -54,14 +54,9 @@
         <meta property="og:title" content="{{ $landingTitle }}">
         <meta property="og:description" content="{{ $landingDescription }}">
         <meta property="og:url" content="{{ $home }}">
-        <meta property="og:image" content="{{ url('/og.png') }}">
-        <meta property="og:image:width" content="1200">
-        <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="A Dot.Press deck as a line of beads beside a slide with a revenue chart.">
-        <meta name="twitter:card" content="summary_large_image">
+        @include('partials.share-image')
         <meta name="twitter:title" content="{{ $landingTitle }}">
         <meta name="twitter:description" content="{{ $landingDescription }}">
-        <meta name="twitter:image" content="{{ url('/og.png') }}">
         <script type="application/ld+json">{!! json_encode([
             '@context' => 'https://schema.org',
             '@type' => 'SoftwareApplication',
